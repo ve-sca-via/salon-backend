@@ -136,6 +136,14 @@ class Settings(BaseSettings):
     # "enhanced security" mode and higher rate limits.
     EXPO_ACCESS_TOKEN: str = ""
 
+    # Notification campaigns (docs/NOTIFICATIONS_FEATURE_PLAN.md). Defaults are
+    # the product rules; override only to test.
+    NOTIFICATION_SCHEDULER_ENABLED: bool = True           # sweep for due scheduled campaigns
+    NOTIFICATION_SCHEDULER_INTERVAL_SECONDS: int = 60
+    NOTIFICATION_DAILY_MARKETING_CAP: int = 2              # marketing pushes per user per IST day
+    NOTIFICATION_QUIET_HOURS_START: int = 22               # IST hour, marketing blocked from here...
+    NOTIFICATION_QUIET_HOURS_END: int = 8                  # ...until here
+
     # In development ENVIRONMENT, every email is routed to Mailpit's SMTP
     # listener instead of Resend — regardless of RESEND_API_KEY — so local
     # runs never mail a real inbox. This is `supabase start`'s inbucket

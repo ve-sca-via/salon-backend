@@ -33,6 +33,7 @@ from app.schemas.request.banner import BannerUpdate
 from app.schemas.request.blog import BlogPostUpdate
 from app.schemas.request.coupon import CouponUpdate
 from app.schemas.request.customer import ReviewUpdate
+from app.schemas.request.notification import CampaignUpdate
 from app.schemas.request.product import ProductUpdate
 from app.schemas.request.rm import RMProfileUpdate
 from app.schemas.request.vendor import SalonUpdate, ServiceUpdate
@@ -56,6 +57,7 @@ PARTIAL_UPDATE_SCHEMAS = [
     ProfileUpdate,
     BannerUpdate,
     BlogPostUpdate,
+    CampaignUpdate,
     CouponUpdate,
     ReviewUpdate,
     ProductUpdate,
