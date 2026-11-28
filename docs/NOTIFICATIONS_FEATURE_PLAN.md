@@ -46,7 +46,7 @@ compose, targeting, storage and sending all live in our stack.
 | Vendor new-booking / cancellation push (Partner app) | Built, device-tested |
 | Campaigns, audience targeting, scheduler, inbox API (backend) | Built on `dev`, 1155 tests pass; migration `20261128000000` **not applied anywhere** |
 | Customer app push, inbox, bell, opt-out (phase 2) | Built on customer-app branch `feat/push-notifications` (version 1.1.0); needs the Firebase project + FCM key before a build; never run on a device |
-| Admin panel Notifications page | Planned (phase 3) |
+| Admin panel Notifications page (phase 3) | Built on admin `dev`, gated by `push_notifications`; 202 admin tests pass |
 | Customer transactional pushes | Planned (phase 4); `NotificationService.notify_user` is ready for it |
 
 ---
@@ -223,16 +223,22 @@ steps in its docs/RELEASING.md. Still needed before it can run on a phone:
 - Preview build → device test (open / background / killed; tap routing; bell; opt-out).
 - Merge to `main`, then a store build. Native change: Play update, not OTA.
 
-### Phase 3 — Admin panel (`salon-admin-panel`)
+### Phase 3 — Admin panel (`salon-admin-panel`) — built
 
-- `src/services/api/notificationApi.js` (RTK Query, like `bannerApi.js`), page
-  `src/pages/Notifications.jsx` (like `Banners.jsx`), route + Sidebar entry.
-- Campaign list with status badges and targeted / pushed / opened counts.
-- Composer: title, body (with `{first_name}` / `{city}` hints and character limits), image
-  upload (Cloudinary), tap action picker, live phone preview.
-- Audience builder with the live matched / reachable count; salon and category pickers.
-- Send now / schedule (blocked in quiet hours), test send to an email, confirm dialog with
-  the count, duplicate, unschedule.
+Sidebar **Notifications** (`/notifications`), hidden and 404 until the `push_notifications`
+flag is `enabled` (internal staff see it while it's `internal`).
+
+| | |
+|---|---|
+| Page | `src/pages/Notifications.jsx` — list with status filter, per-status actions (edit, test, schedule, send now, unschedule, duplicate, delete), inbox / pushed / opened counts, polls while a send runs |
+| Editor | `src/components/notifications/CampaignEditor.jsx` — title/message with `{first_name}` `{city}` buttons and limits, image upload, tap target (home, offers, salon, product, search, https link), live phone preview |
+| Audience | `AudienceBuilder.jsx` + `audienceFilters.js` (form ⇄ API filters, plain-words summary) with the live matched / reachable count |
+| API | `src/services/api/notificationApi.js` (RTK Query, not persisted) |
+| Tests | `notificationApi.test.jsx`, `audienceFilters.test.js`, `Notifications.test.jsx` |
+
+Send now asks for confirmation with the audience count and is disabled in quiet hours (the
+page computes IST itself, independent of the browser timezone). Test send goes to a
+customer account's phones by email.
 
 ### Phase 4 — Customer transactional notifications
 
