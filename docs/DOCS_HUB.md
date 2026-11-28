@@ -67,7 +67,6 @@ _37 docs. Regenerate with `python scripts/build_docs_hub.py`._
 |---|---|---|
 | 🔴 open incident | [Payment flow audit & open payment incident](PAYMENT_FLOW_AUDIT.md) | ANY payment work — service checkout, product orders, vendor registration fee, the Razorpay webhook — and to pick up the open "payment debited, no booking" incident. |
 | ⛔ blocked | [Insylo AI WhatsApp API (vendor reference)](insyloai_api_docs.md) | Resuming the WhatsApp booking-notification integration. BLOCKED: messages are accepted (201) but Meta rejects delivery with error 131042 (WABA payment/billing) — the client must fix billing first. Third-party docs, not ours. |
-| 🗓️ planned | [Push notifications — plan](NOTIFICATIONS_FEATURE_PLAN.md) | Starting push notifications (marketing or transactional), or the client asks about order/booking notifications. |
 
 ## Map
 
@@ -147,6 +146,7 @@ flowchart LR
   backend_docs_MANUAL_QA_CHECKLIST_md --- lubist_mobile_application_docs_RELEASING_md
   backend_docs_MIGRATION_SAFETY_md --- backend_docs_QUALITY_SYSTEM_md
   backend_docs_MIGRATION_SAFETY_md --- backend_docs_NOTIFICATIONS_FEATURE_PLAN_md
+  backend_docs_NOTIFICATIONS_FEATURE_PLAN_md --- backend_docs_PARTIAL_UPDATES_md
   backend_docs_BANNER_API_md --- backend_docs_NOTIFICATIONS_FEATURE_PLAN_md
   backend_docs_NOTIFICATIONS_FEATURE_PLAN_md --- lubist_vendor_application_README_md
   backend_docs_OBSERVABILITY_md --- backend_docs_incidents_2026_09_23_salon_id_500_md
@@ -233,7 +233,6 @@ flowchart LR
   classDef resolved fill:#eeeeee,stroke:#999,color:#555
   class backend_docs_PAYMENT_FLOW_AUDIT_md open
   class backend_docs_insyloai_api_docs_md blocked
-  class backend_docs_NOTIFICATIONS_FEATURE_PLAN_md planned
   class backend_docs_incidents_2026_09_21_admin_user_not_allowed_md,backend_docs_incidents_2026_09_23_salon_id_500_md resolved
 ```
 
@@ -255,7 +254,7 @@ flowchart LR
 | [Incident: admin "User not allowed" creating users](incidents/2026-09-21_admin_user_not_allowed.md) | incident | ☑️ resolved | Admin user creation (RM / customer) fails with GoTrue "User not allowed" (403), or before bumping supabase-py off 2.0.3. |
 | [Incident: malformed salon ID returned 500](incidents/2026-09-23_salon_id_500.md) | incident | ☑️ resolved | A path ID that isn't a UUID (or a bad enum value) causes a 500, or you're adding a new route with an ID / enum path parameter. |
 | [Payment flow audit & open payment incident](PAYMENT_FLOW_AUDIT.md) | incident | 🔴 open incident | ANY payment work — service checkout, product orders, vendor registration fee, the Razorpay webhook — and to pick up the open "payment debited, no booking" incident. |
-| [Push notifications — plan](NOTIFICATIONS_FEATURE_PLAN.md) | plan | 🗓️ planned | Starting push notifications (marketing or transactional), or the client asks about order/booking notifications. |
+| [Push notifications — plan](NOTIFICATIONS_FEATURE_PLAN.md) | plan | ✅ current | Working on push notifications, notification campaigns, the in-app inbox, or booking/order notifications in either mobile app. |
 | [Backend environment variables](environment-keys-guide.md) | reference | ✅ current | Setting up a new environment (local, staging, prod), a deploy fails at startup with a missing setting, or you need to know whether a value belongs in env or in system_config. |
 | [Blog & SEO](BLOG.md) | reference | ✅ current | Touching the blog — posts, FAQs, the admin editor, the public /blog pages, the sitemap — or handing the blog over to the client. |
 | [Coupons & discounts](COUPONS.md) | reference | ✅ current | Building or debugging anything coupon-related — admin/vendor coupon CRUD, applying a code at checkout (services or products), the "available offers" lists, or why a discount did/didn't apply. |

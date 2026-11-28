@@ -926,6 +926,39 @@ def test_admin_update_status_happy(od):
     assert od.db.table("product_orders").rows[0]["status"] == "shipped"
 
 
+def _inbox(od, user_id="u1"):
+    return [r for r in od.db.table("notification_inbox").rows if r["user_id"] == user_id]
+
+
+def test_status_changes_notify_the_customer_once(od):
+    order = od.seed_order("u1", status="paid", payment_status="completed")
+    od.login_admin()
+    for status in ("shipped", "shipped", "delivered"):   # the repeat is a no-op, no second row
+        r = od.client.patch(f"{ADMIN_ORDERS}/{order['id']}/status", json={"status": status})
+        assert r.status_code == 200, r.text
+    rows = _inbox(od)
+    assert [r["type"] for r in rows] == ["order_shipped", "order_delivered"]
+    assert all(r["kind"] == "transactional" for r in rows)
+    assert rows[0]["action"] == {"type": "order", "id": order["id"]}
+
+
+def test_cancelling_an_unpaid_order_does_not_notify(od):
+    order = od.seed_order("u1", status="pending", payment_status="pending")
+    od.login_admin()
+    r = od.client.patch(f"{ADMIN_ORDERS}/{order['id']}/status", json={"status": "cancelled"})
+    assert r.status_code == 200, r.text
+    assert _inbox(od) == []
+
+
+def test_cancelling_a_paid_order_mentions_the_refund(od):
+    order = od.seed_order("u1", status="paid", payment_status="completed", total_amount=1250)
+    od.login_admin()
+    r = od.client.patch(f"{ADMIN_ORDERS}/{order['id']}/status", json={"status": "cancelled"})
+    assert r.status_code == 200, r.text
+    (row,) = _inbox(od)
+    assert row["type"] == "order_cancelled" and "₹1,250" in row["body"]
+
+
 def test_admin_update_status_invalid_value_is_422(od):
     order = od.seed_order("u1")
     od.login_admin()
@@ -1220,6 +1253,8 @@ def test_mark_refunded_records_refund_once(od):
     again = _refund(od, order["id"])
     assert again.status_code == 200 and again.json()["changed"] is False, again.text
     assert len(_events(od, order["id"])) == 1
+    # The customer hears about it exactly once.
+    assert [r["type"] for r in _inbox(od)] == ["order_refunded"]
 
 
 @pytest.mark.parametrize("status,payment_status", [

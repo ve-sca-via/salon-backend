@@ -6,6 +6,7 @@ import datetime
 
 from app.services.product_service import effective_unit_price, is_b2b_role
 from app.core.database import db_exec
+from app.services.customer_notifications import CustomerNotifications
 
 logger = logging.getLogger(__name__)
 
@@ -782,6 +783,8 @@ class ProductOrderService:
                 note=note, payload=payload, actor_id=actor_id,
             )
 
+            await CustomerNotifications(self.db).order_status_changed(updated, order)
+
             return {
                 "success": True,
                 "changed": True,
@@ -866,6 +869,7 @@ class ProductOrderService:
                 note=" - ".join(p for p in parts if p) or None,
                 payload={"refund_reference": refund_reference} if refund_reference else None,
             )
+            await CustomerNotifications(self.db).order_refunded(order)
             return {"success": True, "changed": True, "order": order}
         except HTTPException:
             raise

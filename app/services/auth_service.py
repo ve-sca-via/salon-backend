@@ -1337,6 +1337,11 @@ class AuthService:
             self.db.table("device_tokens").delete().eq("user_id", user_id).execute()
         except Exception as e:
             logger.warning(f"Account deletion: could not remove push tokens for {user_id}: {e}")
+        # Inbox rows hold personalised text (first name, city) - drop them too.
+        try:
+            self.db.table("notification_inbox").delete().eq("user_id", user_id).execute()
+        except Exception as e:
+            logger.warning(f"Account deletion: could not remove inbox rows for {user_id}: {e}")
 
         # 4b. Scrub every identifying field. age/gender are NOT NULL, so they are
         #     reset to neutral placeholders rather than nulled.

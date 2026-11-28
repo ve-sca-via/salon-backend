@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.core.database import db_exec
 from app.schemas import BookingCreate
 from app.services.email import email_service
+from app.services.customer_notifications import CustomerNotifications
 from app.services.push_service import PushService
 from app.services.activity_log_service import ActivityLogService
 from app.services.pricing_service import PricingService, LineItem, effective_service_price
@@ -626,6 +627,15 @@ class BookingService:
             else:
                 await self._send_booking_created_emails(**email_args)
 
+            # Customer push + inbox row ("Booking confirmed"); never raises.
+            if is_paid:
+                confirm = CustomerNotifications(self.db).booking_confirmed
+                row = {**created_booking, "salons": {"business_name": salon_data.get("business_name")}}
+                if background_tasks is not None:
+                    background_tasks.add_task(confirm, booking_id, row)
+                else:
+                    await confirm(booking_id, row)
+
             logger.info(f"Booking created: {booking_number} for customer {current_user_id} with {len(processed_services)} services")
 
             return created_booking
@@ -746,6 +756,11 @@ class BookingService:
             
             # Send cancellation emails to customer and vendor
             await self._send_cancellation_emails(booking_data, reason)
+
+            # Customer push only when someone else (an admin) cancelled it; a
+            # customer who just tapped Cancel doesn't need to be told.
+            if str(booking_data.get("customer_id")) != str(current_user_id):
+                await CustomerNotifications(self.db).booking_cancelled(booking_id, reason)
 
             try:
                 profile = booking_data.get("profiles") or {}
