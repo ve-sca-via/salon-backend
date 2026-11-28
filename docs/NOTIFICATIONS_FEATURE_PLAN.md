@@ -150,10 +150,14 @@ Empty lists and `false` booleans are dropped (they mean "don't filter").
 { "type": "campaign" | "campaign_test" | "<transactional type>",
   "inbox_id": "uuid | null",
   "campaign_id": "uuid | null",
-  "action": { "type": "home|salon|service|product|category|offers|booking|url", "id": "uuid|null", "url": "https://...|null" } }
+  "action": { "type": "home|offers|salon|product|booking|order|search|url",
+              "id": "uuid|null", "url": "https://...|null", "query": "text|null" } }
 ```
 
-`action.id` is required for salon/service/product/category/booking; `url` must be https.
+`action.id` is required for salon/product/booking/order, `query` for search, and `url` must
+be https. Only types the customer app can route are allowed (there is no public lookup that
+turns a service or category id into a screen). An app build that doesn't know a type opens
+the inbox instead.
 
 ### Endpoints — `app/api/notifications.py`
 

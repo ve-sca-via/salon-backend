@@ -33,16 +33,19 @@ class DeviceUnregister(BaseModel):
 # Campaigns (admin)
 # =====================================================
 
-ActionType = Literal["home", "salon", "service", "product", "category", "offers", "booking", "url"]
-_NEEDS_ID = {"salon", "service", "product", "category", "booking"}
+# Every type here must be routable by the customer app (src/services/notifications/
+# notificationActions.ts). An app build ignores types it doesn't know (opens the inbox).
+ActionType = Literal["home", "offers", "salon", "product", "booking", "order", "search", "url"]
+_NEEDS_ID = {"salon", "product", "booking", "order"}
 _INDIAN_MOBILE = re.compile(r"^[6-9]\d{9}$")
 
 
 class NotificationAction(BaseModel):
     """Where a tap on the notification takes the user in the customer app."""
     type: ActionType = "home"
-    id: Optional[UUIDStr] = Field(None, description="Target id for salon/service/product/category/booking")
+    id: Optional[UUIDStr] = Field(None, description="Target id for salon/product/booking/order")
     url: Optional[str] = Field(None, max_length=500, description="https URL, only for type=url")
+    query: Optional[str] = Field(None, max_length=100, description="Search text, only for type=search")
 
     @model_validator(mode="after")
     def _shape(self):
@@ -53,6 +56,12 @@ class NotificationAction(BaseModel):
                 raise ValueError("action.url must be an https:// URL when action.type is 'url'")
         else:
             self.url = None
+        if self.type == "search":
+            self.query = (self.query or "").strip()
+            if not self.query:
+                raise ValueError("action.query is required when action.type is 'search'")
+        else:
+            self.query = None
         if self.type not in _NEEDS_ID:
             self.id = None
         return self

@@ -4084,19 +4084,32 @@
                 "type": "null"
               }
             ],
-            "description": "Target id for salon/service/product/category/booking",
+            "description": "Target id for salon/product/booking/order",
             "title": "Id"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Search text, only for type=search",
+            "title": "Query"
           },
           "type": {
             "default": "home",
             "enum": [
               "home",
-              "salon",
-              "service",
-              "product",
-              "category",
               "offers",
+              "salon",
+              "product",
               "booking",
+              "order",
+              "search",
               "url"
             ],
             "title": "Type",

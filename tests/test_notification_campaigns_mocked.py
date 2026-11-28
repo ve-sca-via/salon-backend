@@ -349,8 +349,13 @@ def test_action_shapes():
     with pytest.raises(ValidationError):
         NotificationAction(type="url", url="http://insecure.example.com")
     # stray id/url on a type that doesn't use them is dropped
-    a = NotificationAction(type="offers", id=str(uuid.uuid4()), url="https://x.com")
-    assert a.id is None and a.url is None
+    a = NotificationAction(type="offers", id=str(uuid.uuid4()), url="https://x.com", query="x")
+    assert a.id is None and a.url is None and a.query is None
+    assert NotificationAction(type="search", query="  facial ").query == "facial"
+    with pytest.raises(ValidationError):
+        NotificationAction(type="search", query=" ")
+    with pytest.raises(ValidationError):
+        NotificationAction(type="service", id=str(uuid.uuid4()))
 
 
 def test_campaign_update_follows_partial_update_contract():
@@ -426,7 +431,7 @@ def test_send_now_writes_inbox_and_pushes(client_as, db, fake_expo, no_quiet_hou
     assert {m["to"] for m in messages} == {"ExponentPushToken[c1a]", "ExponentPushToken[c1b]"}  # not partner-app
     assert messages[0]["title"] == "Hi Asha" and messages[0]["body"] == "New offers in Lucknow"
     assert messages[0]["channelId"] == "offers"
-    assert messages[0]["data"]["action"] == {"type": "offers", "id": None, "url": None}
+    assert messages[0]["data"]["action"] == {"type": "offers", "id": None, "url": None, "query": None}
     assert messages[0]["data"]["inbox_id"] == pushed[0]["id"]
 
 
