@@ -3,7 +3,7 @@ title: Push notifications — plan
 area: backend
 type: plan
 status: current
-updated: 2026-11-28
+updated: 2026-11-29
 read_when: Working on push notifications, notification campaigns, the in-app inbox, or booking/order notifications in either mobile app.
 related:
   - backend/docs/MIGRATION_SAFETY.md
@@ -39,13 +39,13 @@ Admin panel ──► notification_campaigns (draft / scheduled)
 Delivery is **Expo Push** (one HTTP API over FCM/APNs, free). No third-party dashboard:
 compose, targeting, storage and sending all live in our stack.
 
-**Where things stand (2026-11-28)**
+**Where things stand (2026-11-29)**
 
 | Piece | State |
 |---|---|
 | Vendor new-booking / cancellation push (Partner app) | Built, device-tested |
 | Campaigns, audience targeting, scheduler, inbox API (backend) | Built on `dev`, 1155 tests pass; migration `20261128000000` **not applied anywhere** |
-| Customer app push + inbox screen | Planned (phase 2) |
+| Customer app push, inbox, bell, opt-out (phase 2) | Built on customer-app branch `feat/push-notifications` (version 1.1.0); needs the Firebase project + FCM key before a build; never run on a device |
 | Admin panel Notifications page | Planned (phase 3) |
 | Customer transactional pushes | Planned (phase 4); `NotificationService.notify_user` is ready for it |
 
@@ -208,22 +208,15 @@ Admin (`require_admin`):
 
 ## Planned
 
-### Phase 2 — Customer app (`lubist_mobile_application`)
+### Phase 2 — Customer app (`lubist_mobile_application`, branch `feat/push-notifications`)
 
-- Firebase: a separate **Lubist** project with the customer Android app → `google-services.json`
-  (committed) + FCM V1 service-account key uploaded to the customer EAS project (secret).
-- `expo-notifications` + `expo-device`, plugin in `app.json`, Android channels `offers`
-  ("Offers & promotions") and `bookings` ("Bookings & orders").
-- Ask for notification permission after the first booking (or from the inbox screen), not
-  on first launch; Android 13+ needs the runtime prompt.
-- Register the token with `app: "customer-app"` on sign-in; unregister on sign-out (copy the
-  Partner app's `pushService.ts` / `usePushNotifications.ts`).
-- Tap handling from foreground, background and killed state → route `data.action`; call
-  `/inbox/{id}/opened`.
-- Inbox screen + bell with unread badge on the home header; "Offers & promotions" switch in
-  profile settings.
-- Regenerate the OpenAPI types. **Native change → new build (version bump to 1.1.0) and a
-  Play update; not OTA-able.**
+Built; how it works is in that repo's README ("Push notifications") and the one-time release
+steps in its docs/RELEASING.md. Still needed before it can run on a phone:
+
+- Firebase **Lubist** project with Android app `com.lubist.mobile` → commit `google-services.json`.
+- FCM V1 service-account key uploaded to the customer EAS project.
+- Preview build → device test (open / background / killed; tap routing; bell; opt-out).
+- Merge to `main`, then a store build. Native change: Play update, not OTA.
 
 ### Phase 3 — Admin panel (`salon-admin-panel`)
 
