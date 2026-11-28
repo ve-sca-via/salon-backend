@@ -128,6 +128,10 @@ Empty lists and `false` booleans are dropped (they mean "don't filter").
 
 ### Rules
 
+- **Feature-gated.** The admin campaign routes and page sit behind the `push_notifications`
+  flag (docs/FEATURE_FLAGS.md), registered by the same migration at `internal`: staff with
+  `is_internal` can use it; the client's admin gets 404 until the flag is set to `enabled`.
+  Customer routes (devices, inbox, preferences) are never gated.
 - **Claiming is atomic.** Send-now and the scheduler both move a campaign to `sending` with
   one conditional UPDATE (`WHERE status IN (...)`), so a double-click or two server
   instances can't send it twice. Wrong-status actions return **409** `CAMPAIGN_STATE`.
@@ -172,7 +176,7 @@ Customer (own rows only):
 | POST | `/notifications/inbox/{id}/opened` | on tap (push or list); counts once, also marks read |
 | GET / PUT | `/notifications/preferences` | `marketing_push_opt_in` |
 
-Admin (`require_admin`):
+Admin (`require_admin` + `push_notifications` flag, else 404):
 
 | Method | Path | |
 |---|---|---|
@@ -243,6 +247,8 @@ transactional templates, iOS (Apple Developer account + APNs key).
 
 ### Go-live order
 
+0. Decide when the client gets campaigns: the flag starts `internal`; flip it to `enabled`
+   on the Feature Flags page when they should see the Notifications page.
 1. Apply `20261128000000` to staging, then prod with the backend promotion (MIGRATION_SAFETY.md).
    Check first that `20261113000000` (device_tokens) is on prod — this migration's
    functions reference it.

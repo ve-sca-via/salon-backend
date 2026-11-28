@@ -14,7 +14,7 @@ Inbox + preferences (signed-in user, own rows only):
     GET    /notifications/preferences
     PUT    /notifications/preferences             marketing_push_opt_in
 
-Campaigns (require_admin):
+Campaigns (admin + `push_notifications` feature flag, else 404):
     POST   /notifications/admin/audience/preview  matched / reachable counts for filters
     GET    /notifications/admin/campaigns         paginated, newest first
     POST   /notifications/admin/campaigns         create draft
@@ -35,7 +35,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from supabase import Client
 
-from app.core.auth import TokenData, get_current_user, require_admin
+from app.core.auth import RequireFeature, TokenData, get_current_user
 from app.core.database import get_db_client
 from app.core.validators import UUIDPath
 from app.schemas.request.notification import (
@@ -63,6 +63,10 @@ from app.services.notification_service import NotificationService
 from app.services.push_service import PushService
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
+
+# Campaign management is a gated feature (docs/FEATURE_FLAGS.md): admin role AND the
+# push_notifications entitlement, else 404. Customer-facing routes are not gated.
+require_push = RequireFeature("push_notifications")
 
 CampaignStatus = Literal["draft", "scheduled", "sending", "sent", "failed"]
 
@@ -194,7 +198,7 @@ async def update_preferences(
 @router.post("/admin/audience/preview", response_model=AudienceStatsResponse)
 async def preview_audience(
     body: AudiencePreview,
-    _admin: TokenData = Depends(require_admin),
+    _admin: TokenData = Depends(require_push),
     service: NotificationService = Depends(get_notification_service),
 ):
     """How many customers match these filters, and how many of them a push would reach."""
@@ -207,7 +211,7 @@ async def list_campaigns(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     status: Optional[CampaignStatus] = Query(None),
-    _admin: TokenData = Depends(require_admin),
+    _admin: TokenData = Depends(require_push),
     service: NotificationService = Depends(get_notification_service),
 ):
     campaigns, total = await service.list_campaigns(page, page_size, status)
@@ -217,7 +221,7 @@ async def list_campaigns(
 @router.post("/admin/campaigns", response_model=CampaignResponse, status_code=201)
 async def create_campaign(
     body: CampaignCreate,
-    admin: TokenData = Depends(require_admin),
+    admin: TokenData = Depends(require_push),
     service: NotificationService = Depends(get_notification_service),
 ):
     payload = {
@@ -234,7 +238,7 @@ async def create_campaign(
 @router.get("/admin/campaigns/{campaign_id}", response_model=CampaignResponse)
 async def get_campaign(
     campaign_id: UUIDPath,
-    _admin: TokenData = Depends(require_admin),
+    _admin: TokenData = Depends(require_push),
     service: NotificationService = Depends(get_notification_service),
 ):
     return {"success": True, "campaign": await service.get_campaign(campaign_id)}
@@ -244,7 +248,7 @@ async def get_campaign(
 async def update_campaign(
     campaign_id: UUIDPath,
     body: CampaignUpdate,
-    _admin: TokenData = Depends(require_admin),
+    _admin: TokenData = Depends(require_push),
     service: NotificationService = Depends(get_notification_service),
 ):
     campaign = await service.update_campaign(campaign_id, body.changes())
@@ -254,7 +258,7 @@ async def update_campaign(
 @router.delete("/admin/campaigns/{campaign_id}", response_model=CampaignDeleteResponse)
 async def delete_campaign(
     campaign_id: UUIDPath,
-    _admin: TokenData = Depends(require_admin),
+    _admin: TokenData = Depends(require_push),
     service: NotificationService = Depends(get_notification_service),
 ):
     await service.delete_campaign(campaign_id)
@@ -265,7 +269,7 @@ async def delete_campaign(
 async def send_campaign(
     campaign_id: UUIDPath,
     background_tasks: BackgroundTasks,
-    _admin: TokenData = Depends(require_admin),
+    _admin: TokenData = Depends(require_push),
     service: NotificationService = Depends(get_notification_service),
 ):
     """
@@ -282,7 +286,7 @@ async def send_campaign(
 async def schedule_campaign(
     campaign_id: UUIDPath,
     body: CampaignSchedule,
-    _admin: TokenData = Depends(require_admin),
+    _admin: TokenData = Depends(require_push),
     service: NotificationService = Depends(get_notification_service),
 ):
     campaign = await service.schedule_campaign(campaign_id, body.scheduled_at)
@@ -292,7 +296,7 @@ async def schedule_campaign(
 @router.post("/admin/campaigns/{campaign_id}/unschedule", response_model=CampaignResponse)
 async def unschedule_campaign(
     campaign_id: UUIDPath,
-    _admin: TokenData = Depends(require_admin),
+    _admin: TokenData = Depends(require_push),
     service: NotificationService = Depends(get_notification_service),
 ):
     campaign = await service.unschedule_campaign(campaign_id)
@@ -303,7 +307,7 @@ async def unschedule_campaign(
 async def test_send_campaign(
     campaign_id: UUIDPath,
     body: CampaignTestSend,
-    _admin: TokenData = Depends(require_admin),
+    _admin: TokenData = Depends(require_push),
     service: NotificationService = Depends(get_notification_service),
 ):
     """Push this campaign to one account's customer-app phones. Writes no inbox row."""

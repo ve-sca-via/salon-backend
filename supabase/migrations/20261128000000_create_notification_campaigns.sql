@@ -317,3 +317,15 @@ REVOKE EXECUTE ON FUNCTION notification_campaign_push_targets(UUID, UUID, INTEGE
 GRANT  EXECUTE ON FUNCTION notification_campaign_push_targets(UUID, UUID, INTEGER, INTEGER) TO service_role;
 REVOKE EXECUTE ON FUNCTION mark_notification_opened(UUID, UUID) FROM PUBLIC, anon, authenticated;
 GRANT  EXECUTE ON FUNCTION mark_notification_opened(UUID, UUID) TO service_role;
+
+-- ---------- feature flag ----------
+-- Admin campaign endpoints + the admin page are gated (docs/FEATURE_FLAGS.md).
+-- Starts 'internal': staff can use it, the client's admin sees nothing until
+-- it is switched to 'enabled'. The customer inbox/devices/preferences endpoints
+-- are NOT gated - booking notifications use them too. ON CONFLICT DO NOTHING so
+-- a re-run never turns a paid-for feature back off.
+INSERT INTO feature_flags (key, name, description, status) VALUES
+    ('push_notifications', 'Push Notifications',
+     'Admin-composed push campaigns to the customer app: audience targeting, scheduling, in-app inbox.',
+     'internal')
+ON CONFLICT (key) DO NOTHING;

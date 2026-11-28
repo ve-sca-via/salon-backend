@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from app.core.auth import TokenData, get_current_user
 from app.core.config import settings
 from app.core.database import get_db_client
+from app.core.features import invalidate_feature_cache
 from app.schemas.request.notification import (
     AudienceFilters,
     CampaignCreate,
@@ -258,9 +259,16 @@ class FakeExpo:
 # Fixtures
 # =====================================================
 
-def _user(role, user_id):
+def _user(role, user_id, is_internal=False):
     return TokenData(user_id=user_id, email=f"{user_id}@example.com", user_role=role,
-                     jti="j", exp=datetime.utcnow() + timedelta(hours=1))
+                     jti="j", exp=datetime.utcnow() + timedelta(hours=1), is_internal=is_internal)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_flag_cache():
+    invalidate_feature_cache()
+    yield
+    invalidate_feature_cache()
 
 
 @pytest.fixture()
@@ -279,6 +287,8 @@ def no_quiet_hours(monkeypatch):
 @pytest.fixture()
 def db():
     d = FakeDB()
+    # Gate open by default; the gate itself is tested at the bottom of this file.
+    d.tables["feature_flags"] = [{"key": "push_notifications", "status": "enabled"}]
     d.tables["profiles"] = [
         {"id": "c1", "full_name": "Asha Verma", "email": "asha@example.com", "city": "Lucknow",
          "user_role": "customer", "marketing_push_opt_in": True},
@@ -301,9 +311,9 @@ def db():
 
 @pytest.fixture()
 def client_as(app, db):
-    def _make(role="admin", user_id="admin-1"):
+    def _make(role="admin", user_id="admin-1", is_internal=False):
         app.dependency_overrides[get_db_client] = lambda: db
-        app.dependency_overrides[get_current_user] = lambda: _user(role, user_id)
+        app.dependency_overrides[get_current_user] = lambda: _user(role, user_id, is_internal)
         return TestClient(app)
     yield _make
     app.dependency_overrides.pop(get_db_client, None)
@@ -611,3 +621,38 @@ def test_notify_user_never_raises(db, monkeypatch):
     monkeypatch.setattr(db, "table", broken)
     assert asyncio.run(NotificationService(db).notify_user("c1", "x", "t", "b")) is None
     assert asyncio.run(NotificationService(db).notify_user(None, "x", "t", "b")) is None
+
+
+# =====================================================
+# Feature gate (docs/FEATURE_FLAGS.md)
+# =====================================================
+
+@pytest.mark.parametrize("method,path", [
+    ("get", ADMIN),
+    ("post", ADMIN),
+    ("post", f"{BASE}/admin/audience/preview"),
+    ("post", f"{ADMIN}/{uuid.uuid4()}/send"),
+    ("post", f"{ADMIN}/{uuid.uuid4()}/test"),
+    ("delete", f"{ADMIN}/{uuid.uuid4()}"),
+])
+def test_client_admin_gets_404_while_feature_is_internal(client_as, db, method, path):
+    db.tables["feature_flags"] = [{"key": "push_notifications", "status": "internal"}]
+    r = getattr(client_as(), method)(path, json={}) if method != "get" and method != "delete"         else getattr(client_as(), method)(path)
+    assert r.status_code == 404
+
+
+def test_internal_staff_reach_campaigns_while_feature_is_internal(client_as, db):
+    db.tables["feature_flags"] = [{"key": "push_notifications", "status": "internal"}]
+    assert client_as(is_internal=True).get(ADMIN).status_code == 200
+
+
+def test_disabled_feature_blocks_staff_too(client_as, db):
+    db.tables["feature_flags"] = [{"key": "push_notifications", "status": "disabled"}]
+    assert client_as(is_internal=True).get(ADMIN).status_code == 404
+
+
+def test_customer_routes_are_not_gated(client_as, db):
+    db.tables["feature_flags"] = [{"key": "push_notifications", "status": "disabled"}]
+    client = client_as(role="customer", user_id="c1")
+    assert client.get(f"{BASE}/inbox").status_code == 200
+    assert client.get(f"{BASE}/preferences").status_code == 200
