@@ -55,9 +55,12 @@ async def notification_scheduler_task(shutdown_event: asyncio.Event):
     (scheduled -> sending), so with several server instances each campaign is
     still sent exactly once. Sends run one after another inside the sweep.
     """
+    from app.services.customer_notifications import CustomerNotifications
     from app.services.notification_service import NotificationService
 
-    service = NotificationService(get_db())
+    db = get_db()
+    service = NotificationService(db)
+    reminders = CustomerNotifications(db)
     interval = settings.NOTIFICATION_SCHEDULER_INTERVAL_SECONDS
 
     while not shutdown_event.is_set():
@@ -67,6 +70,14 @@ async def notification_scheduler_task(shutdown_event: asyncio.Event):
                 await service.run_send(campaign)
         except Exception as e:
             logger.error(f"Notification scheduler error: {e}", exc_info=True)
+
+        # Separate try: a reminder failure must not stop campaigns, nor the reverse.
+        try:
+            sent = await reminders.send_due_reminders()
+            if sent:
+                logger.info(f"Scheduler sent {sent} booking reminder(s)")
+        except Exception as e:
+            logger.error(f"Booking reminder sweep error: {e}", exc_info=True)
 
         try:
             await asyncio.wait_for(shutdown_event.wait(), timeout=interval)

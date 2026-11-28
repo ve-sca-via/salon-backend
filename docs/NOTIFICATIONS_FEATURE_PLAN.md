@@ -44,10 +44,10 @@ compose, targeting, storage and sending all live in our stack.
 | Piece | State |
 |---|---|
 | Vendor new-booking / cancellation push (Partner app) | Built, device-tested |
-| Campaigns, audience targeting, scheduler, inbox API (backend) | Built on `dev`, 1155 tests pass; migration `20261128000000` **not applied anywhere** |
-| Customer app push, inbox, bell, opt-out (phase 2) | Built on customer-app branch `feat/push-notifications` (version 1.1.0); needs the Firebase project + FCM key before a build; never run on a device |
+| Campaigns, audience targeting, scheduler, inbox API (backend) | Built on `dev`, 1189 tests pass; migration `20261128000000` **not applied anywhere** |
+| Customer app push, inbox, bell, opt-out (phase 2) | Built on customer-app branch `feat/push-notifications` (version 1.1.0); Firebase + FCM key in place; never run on a device |
 | Admin panel Notifications page (phase 3) | Built on admin `dev`, gated by `push_notifications`; 202 admin tests pass |
-| Customer transactional pushes | Planned (phase 4); `NotificationService.notify_user` is ready for it |
+| Customer transactional pushes | Built (phase 4): booking confirmed / cancelled / reminder, order shipped / delivered / cancelled / refunded; reminder migration not applied |
 
 ---
 
@@ -197,7 +197,7 @@ Admin (`require_admin` + `push_notifications` flag, else 404):
 | Service | `app/services/notification_service.py` (`NotificationService`: campaigns, `run_send`, `notify_user`, inbox, preferences) |
 | Scheduler | `notification_scheduler_task` in `app/core/tasks.py`, started by the app lifespan; sweeps every `NOTIFICATION_SCHEDULER_INTERVAL_SECONDS` (60) |
 | Schemas | `app/schemas/request/notification.py`, `app/schemas/response/notification.py` |
-| Config | `NOTIFICATION_SCHEDULER_ENABLED`, `..._INTERVAL_SECONDS`, `NOTIFICATION_DAILY_MARKETING_CAP`, `NOTIFICATION_QUIET_HOURS_START/END` (all defaulted) |
+| Config | `NOTIFICATION_SCHEDULER_ENABLED`, `..._INTERVAL_SECONDS`, `NOTIFICATION_DAILY_MARKETING_CAP`, `NOTIFICATION_QUIET_HOURS_START/END`, `BOOKING_REMINDER_LEAD_MINUTES` (all defaulted) |
 | Tests | `tests/test_notification_campaigns_mocked.py`, `tests/test_push_mocked.py` |
 
 ### Known limits
@@ -209,6 +209,37 @@ Admin (`require_admin` + `push_notifications` flag, else 404):
 - Sends run in the web process (a background task / the scheduler loop). Fine for our
   audience size; a very large list would want a worker.
 
+## Built: customer transactional notifications (phase 4)
+
+All wording and triggers live in `app/services/customer_notifications.py`
+(`CustomerNotifications`). Each event writes a `transactional` inbox row and pushes on the
+`bookings` channel via `notify_user`, ignoring the marketing opt-out and quiet hours. A
+failure is logged and never fails the change that triggered it.
+
+| type | when | tap |
+|---|---|---|
+| `booking_confirmed` | a paid booking is created (`BookingService.create_booking`, after the response), or a vendor moves a booking `pending` → `confirmed` | Bookings tab |
+| `booking_cancelled` | the booking is cancelled by someone other than its customer (an admin; vendors can't cancel). A customer's own cancel sends nothing | Bookings tab |
+| `booking_reminder` | `BOOKING_REMINDER_LEAD_MINUTES` (120) before the earliest slot of a confirmed booking | Bookings tab |
+| `order_shipped` / `order_delivered` | the order changes to that status (`ProductOrderService.update_order_status`: admin panel or courier webhook). Repeats of the same status are no-ops, so in_transit / out_for_delivery don't re-notify | Order detail |
+| `order_cancelled` | a **paid** order is cancelled (says a refund follows). Unpaid cancellations send nothing | Order detail |
+| `order_refunded` | admin marks the order refunded (`mark_refunded`), once | Order detail |
+
+**Reminders** run in the same scheduler loop as campaigns (their own try, so one can't stop
+the other). Each sweep reads confirmed, not-yet-reminded bookings dated today or tomorrow
+(IST) and claims each one with a conditional UPDATE on `bookings.reminder_sent_at IS NULL`
+(migration `20261129000000_add_booking_reminder_sent_at.sql`). That makes it once-only even
+with several instances. A booking made inside the 2-hour window gets no reminder because its
+confirmation just arrived. Several slots → the earliest counts.
+
+Order notifications go to the order's `user_id`. Only customers have an inbox screen. A
+vendor or regular buyer ordering from the Partner app gets an inbox row but no push (the
+lookup is customer-app tokens only).
+
+Tests: `tests/test_customer_notifications_mocked.py`, plus hook checks in
+`test_product_order_mocked.py`, `test_booking_mocked.py`, `test_vendor_mocked.py`, and the
+checkout round-trip budget in `test_customer_mocked.py`.
+
 ---
 
 ## Planned
@@ -218,8 +249,8 @@ Admin (`require_admin` + `push_notifications` flag, else 404):
 Built; how it works is in that repo's README ("Push notifications") and the one-time release
 steps in its docs/RELEASING.md. Still needed before it can run on a phone:
 
-- Firebase **Lubist** project with Android app `com.lubist.mobile` → commit `google-services.json`.
-- FCM V1 service-account key uploaded to the customer EAS project.
+- Firebase project `lubist-b3f11` is set up: `google-services.json` is in the repo and the
+  FCM V1 key is on the customer EAS project.
 - Preview build → device test (open / background / killed; tap routing; bell; opt-out).
 - Merge to `main`, then a store build. Native change: Play update, not OTA.
 
@@ -240,13 +271,6 @@ Send now asks for confirmation with the audience count and is disabled in quiet 
 page computes IST itself, independent of the browser timezone). Test send goes to a
 customer account's phones by email.
 
-### Phase 4 — Customer transactional notifications
-
-Via `NotificationService.notify_user` (inbox row + push on `bookings` channel, never raises):
-booking confirmed, booking cancelled by the salon, appointment reminder 2 h before (needs
-a reminder sweep in the scheduler), product order shipped / delivered (delivery webhook),
-refund processed.
-
 ### Phase 5 — Later
 
 Saved segments, receipt polling, "resume stuck send", A/B variants, admin-editable
@@ -256,9 +280,10 @@ transactional templates, iOS (Apple Developer account + APNs key).
 
 0. Decide when the client gets campaigns: the flag starts `internal`; flip it to `enabled`
    on the Feature Flags page when they should see the Notifications page.
-1. Apply `20261128000000` to staging, then prod with the backend promotion (MIGRATION_SAFETY.md).
-   Check first that `20261113000000` (device_tokens) is on prod — this migration's
-   functions reference it.
+1. Apply `20261128000000` and `20261129000000` (booking reminders) to staging, then prod
+   with the backend promotion (MIGRATION_SAFETY.md). Check first that `20261113000000`
+   (device_tokens) is on prod — the first one's functions reference it. Without them
+   the scheduler logs an error every sweep.
 2. Deploy the backend (scheduler starts with it).
 3. Ship the admin page; send test campaigns to staff phones on staging.
 4. Customer app build with push → Play.

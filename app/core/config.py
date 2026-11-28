@@ -143,6 +143,7 @@ class Settings(BaseSettings):
     NOTIFICATION_DAILY_MARKETING_CAP: int = 2              # marketing pushes per user per IST day
     NOTIFICATION_QUIET_HOURS_START: int = 22               # IST hour, marketing blocked from here...
     NOTIFICATION_QUIET_HOURS_END: int = 8                  # ...until here
+    BOOKING_REMINDER_LEAD_MINUTES: int = 120               # customer reminder before the earliest slot (same sweep)
 
     # In development ENVIRONMENT, every email is routed to Mailpit's SMTP
     # listener instead of Resend — regardless of RESEND_API_KEY — so local

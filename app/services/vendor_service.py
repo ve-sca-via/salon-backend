@@ -20,6 +20,7 @@ from app.schemas import (
     SalonPromoApplyRequest,
 )
 from app.services.booking_service import BookingService
+from app.services.customer_notifications import CustomerNotifications
 from app.services.activity_log_service import ActivityLogService
 from app.services.config_service import ConfigService
 from app.services.service_taxonomy import ServiceTaxonomyResolver
@@ -608,7 +609,7 @@ class VendorService:
             salon_id = await self.get_vendor_salon_id(vendor_id)
             
             # Verify booking belongs to vendor's salon
-            await self._verify_booking_ownership(booking_id, salon_id)
+            previous_status = await self._verify_booking_ownership(booking_id, salon_id)
             
             # Update status
             update_data = {"status": new_status}
@@ -617,6 +618,10 @@ class VendorService:
             
             logger.info(f"Vendor {vendor_id} updated booking {booking_id} status to {new_status}")
             
+            # Customer push + inbox row when a pending booking gets confirmed.
+            if new_status == "confirmed" and previous_status == "pending":
+                await CustomerNotifications(self.db).booking_confirmed(booking_id)
+
             # Send review request email if booking was marked completed
             if new_status == "completed":
                 try:
@@ -765,9 +770,9 @@ class VendorService:
                 detail="Service not found or access denied"
             )
     
-    async def _verify_booking_ownership(self, booking_id: str, salon_id: str) -> None:
+    async def _verify_booking_ownership(self, booking_id: str, salon_id: str) -> Optional[str]:
         """
-        Verify that booking belongs to the vendor's salon.
+        Verify that booking belongs to the vendor's salon. Returns its current status.
         
         Args:
             booking_id: Booking ID to verify
@@ -783,6 +788,7 @@ class VendorService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Booking not found or access denied"
             )
+        return booking_check.data.get("status")
     
     # =====================================================
     # VENDOR REGISTRATION & PAYMENT
