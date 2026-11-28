@@ -1827,6 +1827,20 @@
         "title": "Body_upload_cloudinary_blog_image_api_v1_upload_cloudinary_blog_image_post",
         "type": "object"
       },
+      "Body_upload_cloudinary_notification_image_api_v1_upload_cloudinary_notification_image_post": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_cloudinary_notification_image_api_v1_upload_cloudinary_notification_image_post",
+        "type": "object"
+      },
       "Body_upload_cloudinary_product_image_api_v1_upload_cloudinary_product_image_post": {
         "properties": {
           "file": {
@@ -20509,6 +20523,53 @@
           }
         ],
         "summary": "Upload Cloudinary Blog Image",
+        "tags": [
+          "Upload"
+        ]
+      }
+    },
+    "/api/v1/upload/cloudinary-notification-image": {
+      "post": {
+        "description": "Upload the optional image for a push-notification campaign to Cloudinary.\n\nGated on admin role + the 'push_notifications' entitlement, like the\ncampaign endpoints (docs/FEATURE_FLAGS.md: gate every route, uploads too).\nSame CloudinaryService path as banner and blog images.",
+        "operationId": "upload_cloudinary_notification_image_api_v1_upload_cloudinary_notification_image_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_cloudinary_notification_image_api_v1_upload_cloudinary_notification_image_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageUploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Cloudinary Notification Image",
         "tags": [
           "Upload"
         ]

@@ -641,6 +641,13 @@ def test_client_admin_gets_404_while_feature_is_internal(client_as, db, method, 
     assert r.status_code == 404
 
 
+def test_notification_image_upload_is_gated(client_as, db):
+    db.tables["feature_flags"] = [{"key": "push_notifications", "status": "internal"}]
+    files = {"file": ("a.png", b"fake-png-bytes", "image/png")}
+    r = client_as().post(f"{settings.API_PREFIX}/upload/cloudinary-notification-image", files=files)
+    assert r.status_code == 404
+
+
 def test_internal_staff_reach_campaigns_while_feature_is_internal(client_as, db):
     db.tables["feature_flags"] = [{"key": "push_notifications", "status": "internal"}]
     assert client_as(is_internal=True).get(ADMIN).status_code == 200

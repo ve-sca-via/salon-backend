@@ -283,6 +283,42 @@ async def upload_cloudinary_blog_image(
         )
 
 
+@router.post("/cloudinary-notification-image", response_model=ImageUploadResponse)
+async def upload_cloudinary_notification_image(
+    file: UploadFile = File(...),
+    current_user: TokenData = Depends(RequireFeature("push_notifications"))
+):
+    """
+    Upload the optional image for a push-notification campaign to Cloudinary.
+
+    Gated on admin role + the 'push_notifications' entitlement, like the
+    campaign endpoints (docs/FEATURE_FLAGS.md: gate every route, uploads too).
+    Same CloudinaryService path as banner and blog images.
+    """
+    validate_image(file)
+
+    file_content = await file.read()
+    if len(file_content) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"File too large. Maximum size: {MAX_FILE_SIZE / 1024 / 1024}MB"
+        )
+    await file.seek(0)
+
+    try:
+        secure_url = await CloudinaryService().upload_file(file, folder="notifications")
+        logger.info(f"Notification image uploaded to Cloudinary by user {current_user.user_id}: {secure_url}")
+        return {"success": True, "url": secure_url, "path": secure_url, "filename": file.filename}
+    except HTTPException:
+        raise
+    except Exception as upload_error:
+        logger.error(f"Cloudinary notification upload failed: {str(upload_error)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to upload notification image to Cloudinary"
+        )
+
+
 @router.post("/agreement-document", response_model=ImageUploadResponse)
 async def upload_agreement_document(
     file: UploadFile = File(...),

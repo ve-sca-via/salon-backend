@@ -188,6 +188,7 @@ Admin (`require_admin` + `push_notifications` flag, else 404):
 | POST | `/notifications/admin/campaigns/{id}/schedule` | `{scheduled_at}` |
 | POST | `/notifications/admin/campaigns/{id}/unschedule` | back to draft |
 | POST | `/notifications/admin/campaigns/{id}/test` | `{email}` |
+| POST | `/upload/cloudinary-notification-image` | campaign image (Cloudinary `notifications/`), same gate |
 
 ### Code
 
