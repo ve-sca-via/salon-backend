@@ -3,7 +3,7 @@ title: Feature flags (entitlements)
 area: backend
 type: runbook
 status: current
-updated: 2026-11-12
+updated: 2026-11-29
 read_when: Shipping a feature to prod before the client pays for it, handing a feature over, or marking an account as internal staff.
 related:
   - backend/docs/BLOG.md
@@ -239,6 +239,7 @@ publish.
 | Key | Feature | Status |
 |---|---|---|
 | `blog` | Blog & SEO | `internal` |
+| `push_notifications` | Push notification campaigns (admin Notifications page + `/notifications/admin/*`) | `internal` (migration `20261128000000`, not yet applied) |
 
 ---
 

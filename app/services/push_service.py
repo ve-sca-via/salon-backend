@@ -32,6 +32,33 @@ def is_valid_expo_token(token: str) -> bool:
     return bool(token) and bool(_TOKEN_RE.match(token))
 
 
+def build_message(
+    token: str,
+    title: str,
+    body: str,
+    data: Dict[str, Any],
+    channel_id: str,
+    image_url: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    One Expo push message. `channel_id` must match an Android channel the app created.
+    `image_url` becomes Expo's `richContent.image` (the big picture in the banner):
+    Android shows it as-is; iOS would need a Notification Service Extension.
+    """
+    message = {
+        "to": token,
+        "title": title,
+        "body": body,
+        "data": data,
+        "sound": "default",
+        "priority": "high",
+        "channelId": channel_id,
+    }
+    if image_url:
+        message["richContent"] = {"image": image_url}
+    return message
+
+
 class PushService:
     def __init__(self, db_client):
         self.db = db_client
@@ -127,37 +154,38 @@ class PushService:
         data: Dict[str, Any],
         channel_id: str,
     ) -> int:
+        messages = [
+            build_message(token, title, body, data, channel_id) for token in tokens
+        ]
+        results = await self.send_messages(messages)
+        return sum(1 for ok in results if ok)
+
+    async def send_messages(self, messages: List[Dict[str, Any]]) -> List[bool]:
+        """
+        Send pre-built Expo messages (see `build_message`), chunked to Expo's
+        100-per-request limit. Returns, per message and in order, whether Expo
+        accepted it. Dead tokens are deactivated. An HTTP failure marks that
+        chunk as not accepted; transport errors propagate to the caller.
+        """
         headers = {"Accept": "application/json", "Content-Type": "application/json"}
         if settings.EXPO_ACCESS_TOKEN:
             headers["Authorization"] = f"Bearer {settings.EXPO_ACCESS_TOKEN}"
 
-        accepted = 0
+        results: List[bool] = [False] * len(messages)
         dead: List[str] = []
         async with httpx.AsyncClient(timeout=10.0) as client:
-            for start in range(0, len(tokens), EXPO_CHUNK_SIZE):
-                chunk = tokens[start:start + EXPO_CHUNK_SIZE]
-                messages = [
-                    {
-                        "to": token,
-                        "title": title,
-                        "body": body,
-                        "data": data,
-                        "sound": "default",
-                        "priority": "high",
-                        "channelId": channel_id,
-                    }
-                    for token in chunk
-                ]
-                response = await client.post(EXPO_PUSH_URL, json=messages, headers=headers)
+            for start in range(0, len(messages), EXPO_CHUNK_SIZE):
+                chunk = messages[start:start + EXPO_CHUNK_SIZE]
+                response = await client.post(EXPO_PUSH_URL, json=chunk, headers=headers)
                 if response.status_code != 200:
                     logger.warning(f"Expo push HTTP {response.status_code}: {response.text[:200]}")
                     continue
                 tickets = (response.json() or {}).get("data") or []
-                for token, ticket in zip(chunk, tickets):
+                for offset, (message, ticket) in enumerate(zip(chunk, tickets)):
                     if ticket.get("status") == "ok":
-                        accepted += 1
+                        results[start + offset] = True
                     elif (ticket.get("details") or {}).get("error") == "DeviceNotRegistered":
-                        dead.append(token)
+                        dead.append(message["to"])
                     else:
                         logger.warning(f"Expo push rejected: {ticket.get('message')}")
 
@@ -170,4 +198,4 @@ class PushService:
                 )
             except Exception as error:
                 logger.warning(f"Could not deactivate {len(dead)} dead push tokens: {error}")
-        return accepted
+        return results

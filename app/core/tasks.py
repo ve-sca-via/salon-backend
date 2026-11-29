@@ -47,6 +47,47 @@ async def cleanup_expired_tokens_task(shutdown_event: asyncio.Event):
     logger.info("Cleanup task shutdown gracefully")
 
 
+async def notification_scheduler_task(shutdown_event: asyncio.Event):
+    """
+    Send scheduled notification campaigns once they are due.
+
+    Each sweep claims due campaigns with one conditional UPDATE
+    (scheduled -> sending), so with several server instances each campaign is
+    still sent exactly once. Sends run one after another inside the sweep.
+    """
+    from app.services.customer_notifications import CustomerNotifications
+    from app.services.notification_service import NotificationService
+
+    db = get_db()
+    service = NotificationService(db)
+    reminders = CustomerNotifications(db)
+    interval = settings.NOTIFICATION_SCHEDULER_INTERVAL_SECONDS
+
+    while not shutdown_event.is_set():
+        try:
+            for campaign in await service.claim_due_campaigns():
+                logger.info(f"Scheduler sending campaign {campaign['id']}")
+                await service.run_send(campaign)
+        except Exception as e:
+            logger.error(f"Notification scheduler error: {e}", exc_info=True)
+
+        # Separate try: a reminder failure must not stop campaigns, nor the reverse.
+        try:
+            sent = await reminders.send_due_reminders()
+            if sent:
+                logger.info(f"Scheduler sent {sent} booking reminder(s)")
+        except Exception as e:
+            logger.error(f"Booking reminder sweep error: {e}", exc_info=True)
+
+        try:
+            await asyncio.wait_for(shutdown_event.wait(), timeout=interval)
+            break
+        except asyncio.TimeoutError:
+            pass
+
+    logger.info("Notification scheduler shutdown gracefully")
+
+
 @asynccontextmanager
 async def lifespan(app):
     """
@@ -58,7 +99,9 @@ async def lifespan(app):
     
     # Startup: Start background tasks
     logger.info("Starting background tasks")
-    cleanup_task = asyncio.create_task(cleanup_expired_tokens_task(shutdown_event))
+    tasks = [asyncio.create_task(cleanup_expired_tokens_task(shutdown_event))]
+    if settings.NOTIFICATION_SCHEDULER_ENABLED:
+        tasks.append(asyncio.create_task(notification_scheduler_task(shutdown_event)))
     logger.info("Background tasks started")
     
     yield
@@ -70,16 +113,15 @@ async def lifespan(app):
     try:
         # Wait for task to finish gracefully (with timeout)
         await asyncio.wait_for(
-            cleanup_task,
+            asyncio.gather(*tasks),
             timeout=settings.BACKGROUND_SHUTDOWN_TIMEOUT_SECONDS
         )
         logger.info("All background tasks stopped gracefully")
     except asyncio.TimeoutError:
-        logger.warning("Cleanup task didn't stop in time, forcing cancellation")
-        cleanup_task.cancel()
-        try:
-            await cleanup_task
-        except asyncio.CancelledError:
-            logger.info("Cleanup task force-cancelled")
+        logger.warning("Background tasks didn't stop in time, forcing cancellation")
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        logger.info("Background tasks force-cancelled")
     except Exception as e:
         logger.error(f"Error during task shutdown: {e}", exc_info=True)

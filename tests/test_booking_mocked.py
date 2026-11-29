@@ -675,6 +675,39 @@ def test_cancel_booking_admin_can_cancel_others(bk):
     assert result["booking"]["status"] == "cancelled"
 
 
+@pytest.fixture()
+def cancel_spy(monkeypatch):
+    from app.services.customer_notifications import CustomerNotifications
+    calls = []
+
+    async def _spy(self, booking_id, reason=None):
+        calls.append((booking_id, reason))
+    monkeypatch.setattr(CustomerNotifications, "booking_cancelled", _spy)
+    return calls
+
+
+def test_admin_cancel_notifies_the_customer(bk, cancel_spy):
+    owner = bk.seed_profile()
+    salon = bk.seed_salon()
+    booking = bk.seed_booking(customer_id=owner["id"], salon_id=salon["id"], status="confirmed")
+    asyncio.run(bk.service().cancel_booking(
+        booking_id=booking["id"], reason="salon closed",
+        current_user_id=str(uuid.uuid4()), current_user_role="admin",
+    ))
+    assert cancel_spy == [(booking["id"], "salon closed")]
+
+
+def test_customer_cancelling_their_own_booking_gets_no_push(bk, cancel_spy):
+    customer = bk.seed_profile()
+    salon = bk.seed_salon()
+    booking = bk.seed_booking(customer_id=customer["id"], salon_id=salon["id"], status="confirmed")
+    asyncio.run(bk.service().cancel_booking(
+        booking_id=booking["id"], reason=None,
+        current_user_id=customer["id"], current_user_role="customer",
+    ))
+    assert cancel_spy == []
+
+
 def test_cancel_requires_auth(bk):
     # No login_as override -> real get_current_user runs -> no bearer -> 401/403
     r = bk.client.put(f"{API}/customers/bookings/{uuid.uuid4()}/cancel")

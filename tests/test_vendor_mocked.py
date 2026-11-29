@@ -717,6 +717,29 @@ def test_update_booking_status_completed_sends_review_email(vd, monkeypatch):
     assert calls.get("booking_id") == bk["id"]
 
 
+@pytest.mark.parametrize("before,after,notified", [
+    ("pending", "confirmed", True),
+    ("confirmed", "confirmed", False),   # re-saving doesn't re-notify
+    ("confirmed", "completed", False),
+])
+def test_vendor_confirming_a_pending_booking_notifies_the_customer(vd, monkeypatch, before, after, notified):
+    from app.services.customer_notifications import CustomerNotifications
+    calls = []
+
+    async def _spy(self, booking_id, booking=None):
+        calls.append(booking_id)
+
+    async def _no_review(self, booking_id):
+        return None
+    monkeypatch.setattr(CustomerNotifications, "booking_confirmed", _spy)
+    monkeypatch.setattr(BookingService, "_send_review_request_email", _no_review)
+    s = vd.seed_salon()
+    bk = vd.seed_booking(s["id"], status=before)
+    r = vd.client.put(f"{VENDORS}/bookings/{bk['id']}/status", json={"status": after})
+    assert r.status_code == 200, r.text
+    assert calls == ([bk["id"]] if notified else [])
+
+
 def test_update_booking_status_invalid_400(vd):
     s = vd.seed_salon()
     bk = vd.seed_booking(s["id"])

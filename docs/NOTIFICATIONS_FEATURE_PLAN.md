@@ -2,268 +2,301 @@
 title: Push notifications — plan
 area: backend
 type: plan
-status: planned
-updated: 2026-11-13
-read_when: Starting push notifications (marketing or transactional), or the client asks about order/booking notifications.
+status: current
+updated: 2026-11-29
+read_when: Working on push notifications, notification campaigns, the in-app inbox, or booking/order notifications in either mobile app.
 related:
   - backend/docs/MIGRATION_SAFETY.md
+  - backend/docs/PARTIAL_UPDATES.md
   - backend/docs/BANNER_API.md
   - lubist_vendor_application/README.md
-tags: [backend, mobile, partner, admin, plan, planned, notifications]
+tags: [backend, mobile, partner, admin, plan, current, notifications]
 ---
 
-# Push Notifications Feature — Plan & Progress Tracker
+# Push notifications
 
-> **Goal:** Admin-managed push notifications (like the "Dullness Detected 👋" marketing
-> push) that the client composes and sends from the admin panel, delivered to the
-> Lubist mobile app. Plus an in-app notification center so users see history.
->
-> **Status legend:** `[ ]` not started · `[~]` in progress · `[x]` done
-> **Status (2026-11-13): stage 1 BUILT, not yet live.** Vendor new-booking / cancellation
-> push is implemented in the backend and the Partner app (below). Still needed before it works
-> on a phone: apply the migration, upload the FCM key to EAS, install the new preview build.
-> Everything after stage 1 (admin campaigns, in-app center, customer-app push) is still
-> **planned — nothing built** (phases 1-10 further down). The customer app's
-> `notificationService.ts` is still a stub.
->
-> **Changed since this plan was written:** vendors now use the separate **Lubist Partner**
-> app (`lubist_vendor_application`, its own EAS project). "Vendors" as an audience means
-> registering push tokens from the Partner app too — each app needs its own token
-> registration, and the `device_tokens` row should record which app it came from.
+Two things share one pipeline:
 
----
+- **Campaigns** — the client writes a notification in the admin panel, picks an audience
+  with filters, and sends it now or schedules it. It reaches **customer-app** users.
+- **Transactional** — fired by backend events (booking confirmed, order shipped, ...).
 
-## 0. Architecture Decision (read once, then skim)
-
-**Delivery layer (never built by us):** The OS push networks — **FCM** (Android) and
-**APNs** (iOS) — do the actual delivery. They are free and mandatory.
-
-**Our transport:** **Expo Push Notifications**. The app is already Expo (`expo ~54`,
-customer app EAS `projectId: 622b3d86-7342-4fb8-adfd-08ddc7d7430e`). Expo's push service wraps both
-FCM + APNs behind a single HTTP API (`https://exp.host/--/api/v2/push/send`), so the
-backend calls **one** endpoint and Expo fans out to Google/Apple. **Free.**
-
-**What we build:** the compose/target/store/send layer, living in *our* stack so the
-client manages everything from *his* admin panel — no third-party dashboard.
+Every notification is written to the user's **in-app inbox**; the push banner is on top
+of that. A user with push off, or with no phone registered, still sees it in the app.
 
 ```
-Mobile (Expo)  --register push token-->  FastAPI  <--compose & send--  Admin panel
-                                            |
-                                            +--> Supabase (device_tokens, notifications)
-                                            +--> Expo Push API --> FCM/APNs --> 📱 banner
+Admin panel ──► notification_campaigns (draft / scheduled)
+                       │  send now, or the scheduler when due
+                       ▼
+        notification_audience(filters) ──► customer ids
+                       │
+          ┌────────────┴─────────────┐
+          ▼                          ▼
+ notification_inbox rows       Expo Push API ─► FCM ─► 📱 banner
+ (bell badge, history)         (customer-app phones, opted in, under the daily cap)
 ```
 
-**Two notification types, one pipeline:**
-- **Marketing** — composed manually in admin panel (the client's main ask). *Build first.*
-- **Transactional** — fired by backend events (booking confirmed, order shipped). *Phase 9, reuse same send service.*
+Delivery is **Expo Push** (one HTTP API over FCM/APNs, free). No third-party dashboard:
+compose, targeting, storage and sending all live in our stack.
 
-**Conventions to follow (verified in repo):**
-- Backend: router w/ `prefix` in `main.py`; service class wrapping Supabase; `require_admin` for admin routes; migrations `supabase/migrations/<ts>_*.sql`; static path segments before `/{id}`.
-- Admin panel: RTK Query API service (`src/services/api/*Api.js` + `baseQuery.js`); page in `src/pages/`; nav entry in `src/components/layout/Sidebar.jsx`; `Card/Button/Modal/Badge` + `react-toastify`.
-- Mobile: TanStack Query hooks in `src/services/api/hooks/`; `apiGet/apiPost` from `services/api/client.ts`; existing stub at `src/services/notifications/notificationService.ts`.
+**Where things stand (2026-11-29)**
+
+| Piece | State |
+|---|---|
+| Vendor new-booking / cancellation push (Partner app) | Built, device-tested |
+| Campaigns, audience targeting, scheduler, inbox API (backend) | Built on `dev`, 1189 tests pass; migration `20261128000000` **not applied anywhere** |
+| Customer app push, inbox, bell, opt-out (phase 2) | Built on customer-app branch `feat/push-notifications` (version 1.1.0); Firebase + FCM key in place; never run on a device |
+| Admin panel Notifications page (phase 3) | Built on admin `dev`, gated by `push_notifications`; 202 admin tests pass |
+| Customer transactional pushes | Built (phase 4): booking confirmed / cancelled / reminder, order shipped / delivered / cancelled / refunded; reminder migration not applied |
 
 ---
 
-## Stage 1 — Vendor "new booking" push (Partner app)
+## Built: vendor booking push (Partner app)
 
-Banner on the vendor's phone when a customer books (or cancels) their salon. It uses the
-same table and send service the later admin campaigns will use.
+Banner on the vendor's phone when a customer books (or cancels) at their salon.
 
 **Flow:** customer books -> `BookingService.create_booking` queues
 `_send_booking_created_emails` (after the response) -> `_push_new_booking_to_vendor` ->
-`PushService.send_to_user(salon.vendor_id)` -> Expo Push API -> FCM -> banner. Customer
-cancellation goes through `_send_cancellation_emails`, which pushes "Booking cancelled".
-Payload `data`: `{ type: "booking", booking_id, booking_number }`. A push failure is logged
-and swallowed; it can never fail a booking. Push goes out before the vendor email, so an
-email failure can't skip it.
+`PushService.send_to_user(salon.vendor_id)` -> Expo -> FCM -> banner. Cancellation goes
+through `_send_cancellation_emails`. Payload `data`: `{ type: "booking", booking_id,
+booking_number }`. A push failure is logged and swallowed; it can never fail a booking.
 
 | Piece | Where |
 |---|---|
-| Table | `supabase/migrations/20261113000000_create_device_tokens.sql` — `device_tokens` (user_id, unique expo_push_token, platform, app `partner-app`/`customer-app`, is_active). **Not applied anywhere yet.** |
-| Endpoints | `app/api/notifications.py`: `POST /notifications/devices` (register / move token to the signed-in user, any authenticated role), `DELETE /notifications/devices` (own token only). |
-| Sending | `app/services/push_service.py`: chunks of 100, `sound: default`, `priority: high`, `channelId: bookings`; a token Expo reports as `DeviceNotRegistered` is set `is_active = false`. Receipts are not polled. Optional `EXPO_ACCESS_TOKEN` env var. |
-| Account deletion | `auth_service` deletes the user's tokens when it anonymises the profile (a hard delete cascades). |
-| Partner app | `src/services/notifications/pushService.ts` (permission, Android channel `bookings`, token fetch + register, unregister), `usePushNotifications.ts` (mounted in `VendorStackNavigator`: registers on sign-in, refreshes bookings/analytics when a push arrives, tap -> `BookingDetails`, retries the killed-state tap until navigation is ready), `navigation/navigationRef.ts`. `AuthContext.signOut` unregisters first (capped at 3 s). |
-| Config | `app.json`: `expo-notifications` plugin (white `assets/notification-icon.png`, accent `#F89E07`, default channel), `android.googleServicesFile` -> `google-services.json` (client config, committed). Version bumped to 1.1.0 (versionCode 2) so the old APK never receives JS that needs the native module. |
-| Tests | `tests/test_push_mocked.py`, plus a booking-hook test in `tests/test_booking_mocked.py`. The post-response query budget in `test_customer_mocked.py` now includes one `device_tokens` read. |
+| Table | `supabase/migrations/20261113000000_create_device_tokens.sql` — `device_tokens` (user_id, unique expo_push_token, platform, `app` = `partner-app` / `customer-app`, is_active) |
+| Endpoints | `POST /notifications/devices` (register / move token to the signed-in user), `DELETE /notifications/devices` (own token only) |
+| Sending | `app/services/push_service.py`: `send_to_user` and `send_messages` (chunks of 100, `priority: high`); a `DeviceNotRegistered` token is set inactive. Receipts are not polled. Optional `EXPO_ACCESS_TOKEN`. |
+| Account deletion | `auth_service` deletes the user's tokens and inbox rows when it anonymises the profile |
+| Partner app | `src/services/notifications/pushService.ts`, `usePushNotifications.ts`, `navigation/navigationRef.ts`; channel `bookings`; Firebase project `lubist-partner`, FCM V1 key in EAS |
 
-**Go-live steps (in order)**
-1. Apply the migration to staging, then prod when promoting (see MIGRATION_SAFETY.md).
-2. Upload the Firebase **service-account key** (FCM V1) for project `lubist-partner` to EAS:
-   expo.dev -> project `lubist-vendor-application` -> Credentials -> Android -> Service
-   Credentials -> FCM V1, or `eas credentials`. The key is a secret: never commit it
-   (`.gitignore` blocks the usual file names). `google-services.json` is the client config
-   and is committed.
-3. Install the new preview APK (version 1.1.0). It is a native change, so not OTA-able; later
-   JS-only changes go OTA again.
-4. Quick device check without a booking: sign in on the phone, then run
-   `python scripts/send_test_push.py` (sample banner to `e2e.vendor@example.com`; `--list` shows
-   registered phones). Then, for the real path: sign in as a vendor, accept the notification permission, book that salon as a customer on
-   staging: expect the banner within seconds. Check app open, backgrounded, and killed; tap
-   lands on the booking.
-5. Repeat on production (prod migration, `production` build) before vendors rely on it.
-
-**Known limits:** emulators and Expo Go can't receive pushes (real device only); no
-delivery-receipt polling; owner-only (no staff accounts exist); a vendor who signs out
-offline keeps their token until another account signs in on that phone.
+Device check without a booking: `python scripts/send_test_push.py` (`--list` shows
+registered phones).
 
 ---
 
-## Phase 0 — Prerequisites & Credentials (blocks device delivery)
+## Built: campaigns, targeting, inbox (backend, phase 1)
 
-- [ ] Install `expo-notifications` (+ `expo-device`) in mobile app
-- [ ] Add `expo-notifications` plugin to `app.json` (icon, color, Android channel)
-- [ ] Configure **Android FCM** credentials in EAS (`eas credentials` → upload FCM V1 service-account key). Required for standalone builds; Expo Go can't receive prod pushes.
-- [ ] Configure **iOS APNs** key in EAS (when/if iOS ships) — Apple Developer account needed
-- [ ] Add `EXPO_ACCESS_TOKEN` (optional, for higher rate limits / receipts) to backend `.env` + `config.py`
-- [ ] Decide sender identity/branding (small icon + accent color for Android)
+### Data — `supabase/migrations/20261128000000_create_notification_campaigns.sql`
 
-> ⚠️ Nothing below Phase 4 can be tested on a real device until FCM creds exist. Backend
-> phases 1–4 can be built & unit-tested independently (mock the Expo call).
+Additive only (two tables, one defaulted column, functions), so safe to ship with the code.
+
+- **`notification_campaigns`** — title (≤65), body (≤240), image_url, `action` jsonb (tap
+  target), `filters` jsonb, `status` (`draft` → `scheduled` → `sending` → `sent` / `failed`),
+  scheduled_at, sent_at, `targeted_count`, `pushed_count`, `failed_count`, `opened_count`,
+  last_error, created_by.
+- **`notification_inbox`** — one row per notification per user: user_id, campaign_id (NULL
+  for transactional), kind (`marketing` / `transactional`), type, title/body (already
+  personalised), image_url, action, `pushed_at`, `read_at`, `opened_at`. Unique on
+  (campaign_id, user_id), so enqueueing twice can't double-write.
+- **`profiles.marketing_push_opt_in`** (default true) — the app's "Offers & promotions"
+  switch. Transactional pushes ignore it.
+
+SQL functions (service_role only, revoked from anon/authenticated):
+
+| Function | Does |
+|---|---|
+| `notification_audience(filters)` | the audience → user ids (see filters below) |
+| `notification_audience_stats(filters)` | `{matched, reachable}` for the admin's live count |
+| `enqueue_notification_campaign(id)` | writes personalised inbox rows, sets targeted_count |
+| `notification_campaign_push_targets(id, after, limit, cap)` | one keyset page of recipients × customer-app phones, skipping opted-out and capped users |
+| `mark_notification_opened(inbox_id, user_id)` | first tap only: opened_at + read_at, bumps opened_count |
+| `render_notification_text` | `{first_name}` → first word of full_name (or "there"), `{city}` → city (or "your city") |
+
+These were run against a scratch Postgres 18 with seeded data: every filter, the
+personalisation, idempotent enqueue, opt-out, daily cap, partner-app tokens excluded,
+open counted once, and the grants. Mocked Python tests replace them with Python stand-ins.
+
+### Audience filters (`AudienceFilters` ↔ `notification_audience`)
+
+Always: active, non-deleted **customers** only. Every filter is optional; set filters are ANDed.
+Empty lists and `false` booleans are dropped (they mean "don't filter").
+
+| Key | Matches |
+|---|---|
+| `cities[]` | `profiles.city`, case/space-insensitive |
+| `genders[]` | male / female / other |
+| `age_min`, `age_max` | inclusive |
+| `signed_up_after`, `signed_up_before` | dates |
+| `booking_activity` | `never_booked` / `has_booked` (confirmed or completed bookings) |
+| `inactive_days` | last booking older than N days — never-bookers don't match (win-back) |
+| `booked_salon_ids[]` | booked at one of these salons |
+| `booked_category_ids[]` | booked a service in one of these categories (via `bookings.services[].service_id`) |
+| `favorited_salon_ids[]` | favourited one of these salons |
+| `has_cart_items` | something in the service cart (abandoned cart) |
+| `has_product_orders` | at least one paid (`payment_status = 'completed'`) product order |
+| `user_ids[]`, `emails[]`, `phones[]` | explicit list; ORed with each other. Phones accept 10-digit / +91 / 0-prefixed and are stored as +91… |
+
+### Rules
+
+- **Feature-gated.** The admin campaign routes and page sit behind the `push_notifications`
+  flag (docs/FEATURE_FLAGS.md), registered by the same migration at `internal`: staff with
+  `is_internal` can use it; the client's admin gets 404 until the flag is set to `enabled`.
+  Customer routes (devices, inbox, preferences) are never gated.
+- **Claiming is atomic.** Send-now and the scheduler both move a campaign to `sending` with
+  one conditional UPDATE (`WHERE status IN (...)`), so a double-click or two server
+  instances can't send it twice. Wrong-status actions return **409** `CAMPAIGN_STATE`.
+- **Quiet hours:** no marketing send or schedule time between 22:00 and 08:00 IST (400).
+- **Daily cap:** at most `NOTIFICATION_DAILY_MARKETING_CAP` (2) marketing pushes per user per
+  IST day. A capped user still gets the inbox row, just no banner.
+- **Scheduling:** at least 1 minute and at most 90 days ahead; timezone-aware timestamps only.
+- **Editing / deleting:** only `draft` and `scheduled` can be edited; only `draft` deleted
+  (unschedule first). `PUT` follows the partial-update contract (blank = untouched,
+  `image_url: null` clears).
+- **Test send** pushes the campaign, personalised for one account (by email), to that
+  account's customer-app phones. It writes no inbox row and doesn't change status.
+- **Failures** never raise out of `run_send`; the campaign ends `failed` with `last_error`.
+- **Android channels:** campaigns use `offers`, transactional uses `bookings`. The customer
+  app must create both (phase 2).
+
+### Push payload `data` (what the app reads on tap)
+
+```json
+{ "type": "campaign" | "campaign_test" | "<transactional type>",
+  "inbox_id": "uuid | null",
+  "campaign_id": "uuid | null",
+  "action": { "type": "home|offers|salon|product|booking|order|search|url",
+              "id": "uuid|null", "url": "https://...|null", "query": "text|null" } }
+```
+
+A campaign's `image_url` goes out as Expo `richContent: {"image": url}` (send and test send).
+Android shows it as the expanded big picture with no app change; iOS would need a
+Notification Service Extension. Transactional pushes carry no image.
+
+`action.id` is required for salon/product/booking/order, `query` for search, and `url` must
+be https. Only types the customer app can route are allowed (there is no public lookup that
+turns a service or category id into a screen). An app build that doesn't know a type opens
+the inbox instead.
+
+### Endpoints — `app/api/notifications.py`
+
+Customer (own rows only):
+
+| Method | Path | |
+|---|---|---|
+| GET | `/notifications/inbox?limit=&before=` | newest first + `unread_count`; pass `next_before` for the next page |
+| GET | `/notifications/inbox/unread-count` | bell badge |
+| POST | `/notifications/inbox/read-all` | |
+| POST | `/notifications/inbox/{id}/read` | idempotent |
+| POST | `/notifications/inbox/{id}/opened` | on tap (push or list); counts once, also marks read |
+| GET / PUT | `/notifications/preferences` | `marketing_push_opt_in` |
+
+Admin (`require_admin` + `push_notifications` flag, else 404):
+
+| Method | Path | |
+|---|---|---|
+| POST | `/notifications/admin/audience/preview` | `{filters}` → `{matched, reachable}` |
+| GET | `/notifications/admin/campaigns?page=&page_size=&status=` | |
+| POST | `/notifications/admin/campaigns` | create draft |
+| GET / PUT / DELETE | `/notifications/admin/campaigns/{id}` | |
+| POST | `/notifications/admin/campaigns/{id}/send` | 202 `sending`; work runs after the response — poll for `sent` / `failed` |
+| POST | `/notifications/admin/campaigns/{id}/schedule` | `{scheduled_at}` |
+| POST | `/notifications/admin/campaigns/{id}/unschedule` | back to draft |
+| POST | `/notifications/admin/campaigns/{id}/test` | `{email}` |
+| POST | `/upload/cloudinary-notification-image` | campaign image (Cloudinary `notifications/`), same gate |
+
+### Code
+
+| | |
+|---|---|
+| Service | `app/services/notification_service.py` (`NotificationService`: campaigns, `run_send`, `notify_user`, inbox, preferences) |
+| Scheduler | `notification_scheduler_task` in `app/core/tasks.py`, started by the app lifespan; sweeps every `NOTIFICATION_SCHEDULER_INTERVAL_SECONDS` (60) |
+| Schemas | `app/schemas/request/notification.py`, `app/schemas/response/notification.py` |
+| Config | `NOTIFICATION_SCHEDULER_ENABLED`, `..._INTERVAL_SECONDS`, `NOTIFICATION_DAILY_MARKETING_CAP`, `NOTIFICATION_QUIET_HOURS_START/END`, `BOOKING_REMINDER_LEAD_MINUTES` (all defaulted) |
+| Tests | `tests/test_notification_campaigns_mocked.py`, `tests/test_push_mocked.py` |
+
+### Known limits
+
+- A server crash mid-send leaves the campaign `sending`. Nothing resumes it yet; the
+  enqueue and the `pushed_at` filter make a re-run safe, so a "resume" action is cheap to add.
+- `reachable` in the preview doesn't apply the daily cap, so the actual push count can be lower.
+- No delivery-receipt polling: "pushed" means Expo accepted it, not that the phone showed it.
+- Sends run in the web process (a background task / the scheduler loop). Fine for our
+  audience size; a very large list would want a worker.
+
+## Built: customer transactional notifications (phase 4)
+
+All wording and triggers live in `app/services/customer_notifications.py`
+(`CustomerNotifications`). Each event writes a `transactional` inbox row and pushes on the
+`bookings` channel via `notify_user`, ignoring the marketing opt-out and quiet hours. A
+failure is logged and never fails the change that triggered it.
+
+| type | when | tap |
+|---|---|---|
+| `booking_confirmed` | a paid booking is created (`BookingService.create_booking`, after the response), or a vendor moves a booking `pending` → `confirmed` | Bookings tab |
+| `booking_cancelled` | the booking is cancelled by someone other than its customer (an admin; vendors can't cancel). A customer's own cancel sends nothing | Bookings tab |
+| `booking_reminder` | `BOOKING_REMINDER_LEAD_MINUTES` (120) before the earliest slot of a confirmed booking | Bookings tab |
+| `order_shipped` / `order_delivered` | the order changes to that status (`ProductOrderService.update_order_status`: admin panel or courier webhook). Repeats of the same status are no-ops, so in_transit / out_for_delivery don't re-notify | Order detail |
+| `order_cancelled` | a **paid** order is cancelled (says a refund follows). Unpaid cancellations send nothing | Order detail |
+| `order_refunded` | admin marks the order refunded (`mark_refunded`), once | Order detail |
+
+**Reminders** run in the same scheduler loop as campaigns (their own try, so one can't stop
+the other). Each sweep reads confirmed, not-yet-reminded bookings dated today or tomorrow
+(IST) and claims each one with a conditional UPDATE on `bookings.reminder_sent_at IS NULL`
+(migration `20261129000000_add_booking_reminder_sent_at.sql`). That makes it once-only even
+with several instances. A booking made inside the 2-hour window gets no reminder because its
+confirmation just arrived. Several slots → the earliest counts.
+
+Order notifications go to the order's `user_id`. Only customers have an inbox screen. A
+vendor or regular buyer ordering from the Partner app gets an inbox row but no push (the
+lookup is customer-app tokens only).
+
+Tests: `tests/test_customer_notifications_mocked.py`, plus hook checks in
+`test_product_order_mocked.py`, `test_booking_mocked.py`, `test_vendor_mocked.py`, and the
+checkout round-trip budget in `test_customer_mocked.py`.
 
 ---
 
-## Phase 1 — Backend: Data Model (migration)
+## Planned
 
-- [ ] New migration `supabase/migrations/<ts>_create_notifications.sql`
-- [ ] Table **`device_tokens`**: `id, user_id (fk→profiles), expo_push_token (unique), platform (ios|android), device_id, is_active, created_at, updated_at, last_seen_at`
-  - Index on `user_id`, unique on `expo_push_token`; upsert on re-register
-- [ ] Table **`notifications`** (campaigns): `id, title, body, image_url (nullable), data (jsonb, deep-link payload), audience (all|customers|vendors|city:<x>|user:<id>), status (draft|scheduled|sending|sent|failed), scheduled_at (nullable), sent_at, created_by, sent_count, failed_count, created_at, updated_at`
-- [ ] Table **`notification_recipients`** (for in-app center + read tracking): `id, notification_id (fk), user_id (fk), read_at (nullable), delivered (bool), created_at`
-  - Index on `(user_id, read_at)` for unread counts
-- [ ] RLS: admin full access; users read only their own `notification_recipients`
-- [ ] Apply migration to Supabase (follow `docs/MIGRATION_SAFETY.md`)
+### Phase 2 — Customer app (`lubist_mobile_application`, branch `feat/push-notifications`)
 
----
+Built; how it works is in that repo's README ("Push notifications") and the one-time release
+steps in its docs/RELEASING.md. Still needed before it can run on a phone:
 
-## Phase 2 — Backend: Device Token Registration
+- Firebase project `lubist-b3f11` is set up: `google-services.json` is in the repo and the
+  FCM V1 key is on the customer EAS project.
+- Preview build → device test (open / background / killed; tap routing; bell; opt-out).
+- Merge to `main`, then a store build. Native change: Play update, not OTA.
 
-- [ ] Schemas: `DeviceTokenRegister` (request), `DeviceTokenResponse` (response)
-- [ ] `notification_service.py` → `register_device_token(user_id, token, platform, device_id)` (upsert, reactivate if seen again)
-- [ ] `notification_service.py` → `deactivate_device_token(token)` (on logout / push-disabled)
-- [ ] Endpoints in new `app/api/notifications.py`:
-  - `POST /notifications/device-token` (auth: current user) — register/refresh
-  - `DELETE /notifications/device-token` — deactivate (on logout)
-- [ ] Register router in `main.py` (`prefix=settings.API_PREFIX`)
+### Phase 3 — Admin panel (`salon-admin-panel`) — built
 
----
+Sidebar **Notifications** (`/notifications`), hidden and 404 until the `push_notifications`
+flag is `enabled` (internal staff see it while it's `internal`).
 
-## Phase 3 — Backend: Send Service (Expo Push integration)
+| | |
+|---|---|
+| Page | `src/pages/Notifications.jsx` — list with status filter, per-status actions (edit, test, schedule, send now, unschedule, duplicate, delete), inbox / pushed / opened counts, polls while a send runs |
+| Editor | `src/components/notifications/CampaignEditor.jsx` — title/message with `{first_name}` `{city}` buttons and limits, image upload, tap target (home, offers, salon, product, search, https link), live phone preview |
+| Audience | `AudienceBuilder.jsx` + `audienceFilters.js` (form ⇄ API filters, plain-words summary) with the live matched / reachable count |
+| API | `src/services/api/notificationApi.js` (RTK Query, not persisted) |
+| Tests | `notificationApi.test.jsx`, `audienceFilters.test.js`, `Notifications.test.jsx` |
 
-- [ ] `notification_service.py` → `_resolve_audience(audience) -> list[user_id]`
-- [ ] `notification_service.py` → `_collect_tokens(user_ids) -> list[expo_token]`
-- [ ] `notification_service.py` → `send_via_expo(tokens, title, body, data, image)` — POST to Expo Push API, **chunked (≤100 tokens/request)**
-- [ ] Handle Expo **receipts**: mark `DeviceNotRegistered` tokens inactive (prunes dead tokens)
-- [ ] Write `notification_recipients` rows for the audience (feeds in-app center)
-- [ ] Update campaign `status`, `sent_count`, `failed_count`
-- [ ] Unit test with mocked Expo HTTP (pattern: `tests/test_*_mocked.py`)
+Send now asks for confirmation with the audience count and is disabled in quiet hours (the
+page computes IST itself, independent of the browser timezone). Test send goes to a
+customer account's phones by email.
 
----
+### Phase 5 — Later
 
-## Phase 4 — Backend: Admin Campaign Endpoints
+Saved segments, receipt polling, "resume stuck send", A/B variants, admin-editable
+transactional templates, iOS (Apple Developer account + APNs key).
 
-- [ ] Schemas: `NotificationCreate`, `NotificationUpdate`, `NotificationListResponse`, `NotificationOperationResponse`
-- [ ] Endpoints in `app/api/notifications.py` (all `require_admin`):
-  - `GET  /notifications/admin/all` — list campaigns (paginated, newest first)
-  - `POST /notifications` — create draft
-  - `POST /notifications/{id}/send` — send now
-  - `PUT  /notifications/{id}` — edit draft / reschedule
-  - `DELETE /notifications/{id}` — delete draft
-- [ ] (Optional) `POST /notifications/{id}/test` — send to admin's own device only
-- [ ] Scheduling: either a lightweight `scheduled_at` + cron/worker sweep, or ship "send now" first and add scheduling in a follow-up
-- [ ] Audience count preview endpoint: `GET /notifications/audience-count?audience=...`
+### Go-live order
 
----
-
-## Phase 5 — Mobile: Token Registration & Permissions
-
-- [ ] Replace stub `src/services/notifications/notificationService.ts`:
-  - `registerForNotifications()` — request permission, get Expo push token (via `getExpoPushTokenAsync` with `projectId`), return token + status
-  - Android: create default notification channel
-- [ ] New hook `src/services/api/hooks/useNotificationsAPI.ts` (TanStack) — `registerDeviceToken`, `deregister`, `getMyNotifications`, `markRead`
-- [ ] Call `registerForNotifications()` + POST token **after successful login** (in AuthContext / post-login effect); deregister on logout
-- [ ] Gracefully handle permission denied (don't block app; allow re-prompt from settings)
-
----
-
-## Phase 6 — Mobile: Receive & Handle
-
-- [ ] Foreground handler (`setNotificationHandler`) — show in-app toast/banner
-- [ ] Notification-tapped handler (`addNotificationResponseReceivedListener`) — deep-link using `data` payload (e.g. open salon/service/product/screen)
-- [ ] Cold-start: handle notification that launched the app (`getLastNotificationResponseAsync`)
-- [ ] Badge count sync (optional)
-
----
-
-## Phase 7 — Mobile: In-App Notification Center
-
-- [ ] Bell icon in header with unread badge (count from `notification_recipients`)
-- [ ] Notifications list screen (title, body, image thumb, timestamp, read/unread)
-- [ ] Mark-as-read on open; pull-to-refresh; empty state
-- [ ] Wire into navigation stack
-
----
-
-## Phase 8 — Admin Panel: Notifications Management
-
-- [ ] RTK Query service `src/services/api/notificationApi.js` (follow `bannerApi.js`): `useGetAllNotificationsQuery`, `useCreateNotificationMutation`, `useSendNotificationMutation`, `useUpdateNotificationMutation`, `useDeleteNotificationMutation`, `useUploadNotificationImageMutation`, `useGetAudienceCountQuery`
-- [ ] Page `src/pages/Notifications.jsx` (follow `Banners.jsx`):
-  - List of campaigns with status badges + sent/failed counts
-  - Create/Edit modal: title, body, optional image (Cloudinary upload), audience selector, deep-link target, **"Send now" vs "Schedule"**
-  - **Live preview** of the notification banner (mimics the phone screenshot)
-  - Confirm dialog before sending (shows audience count)
-- [ ] Route in router + nav entry in `src/components/layout/Sidebar.jsx` (label "Notifications")
-
----
-
-## Phase 9 — Transactional Notifications (later, reuses Phase 3)
-
-- [ ] Booking confirmed / cancelled → push to customer
-- [ ] Product order status change (confirmed/shipped/delivered) → push to buyer
-- [ ] New booking → push to vendor
-- [ ] Central helper `notify_user(user_id, template, context)` reusing `send_via_expo`
-- [ ] Per-user notification preferences (opt-out categories) — optional
-
----
-
-## Phase 10 — Testing, QA & Rollout
-
-- [ ] Backend unit tests (token register, audience resolve, send w/ mocked Expo, receipt pruning)
-- [ ] End-to-end on a **real device / dev build** (Expo Go cannot receive prod push): send from admin → banner appears → tap → deep-links correctly
-- [ ] Verify token lifecycle: login registers, logout deregisters, reinstall refreshes
-- [ ] Ship mobile via EAS build (native change → **not** OTA-able; needs new build)
-- [ ] Admin panel deploy
-- [ ] Docs: write `docs/NOTIFICATIONS_API.md` (like `BANNER_API.md`) when stable
-- [ ] Update this tracker + memory
-
----
-
-## Open Decisions (confirm with client)
-
-- [ ] **Scheduling now or later?** MVP = "send now"; scheduling is a fast follow.
-- [ ] **iOS in scope?** Needs Apple Developer account + APNs key. Android-first is fine.
-- [ ] **Audience granularity for v1?** Suggest: All / Customers / Vendors / By city. Segments (e.g. "users who booked a facial") = later.
-- [ ] **In-app center in v1?** Recommended (cheap, big UX win) but could defer to v1.1.
-
-## Key Files (created/touched)
-
-| Layer | Path |
-|-------|------|
-| Backend migration | `supabase/migrations/<ts>_create_notifications.sql` |
-| Backend service | `app/services/notification_service.py` |
-| Backend API | `app/api/notifications.py` (+ register in `main.py`) |
-| Backend schemas | `app/schemas/request/notification.py`, `app/schemas/response/notification.py` |
-| Mobile service | `src/services/notifications/notificationService.ts` |
-| Mobile hook | `src/services/api/hooks/useNotificationsAPI.ts` |
-| Mobile UI | notification center screen + header bell |
-| Admin API | `salon-admin-panel/src/services/api/notificationApi.js` |
-| Admin page | `salon-admin-panel/src/pages/Notifications.jsx` (+ Sidebar + route) |
+0. Decide when the client gets campaigns: the flag starts `internal`; flip it to `enabled`
+   on the Feature Flags page when they should see the Notifications page.
+1. Apply `20261128000000` and `20261129000000` (booking reminders) to staging, then prod
+   with the backend promotion (MIGRATION_SAFETY.md). Check first that `20261113000000`
+   (device_tokens) is on prod — the first one's functions reference it. Without them
+   the scheduler logs an error every sweep.
+2. Deploy the backend (scheduler starts with it).
+3. Ship the admin page; send test campaigns to staff phones on staging.
+4. Customer app build with push → Play.
 
 <!-- BEGIN RELATED: generated by backend/scripts/build_docs_hub.py from the header's `related:` -->
 
 ---
 
-**Related:** [Database migrations — workflow & safety](MIGRATION_SAFETY.md) · [Home banner (carousel) API](BANNER_API.md) · [Lubist Partner (vendor app) — README](../../lubist_vendor_application/README.md)
+**Related:** [Database migrations — workflow & safety](MIGRATION_SAFETY.md) · [Partial updates (edit forms)](PARTIAL_UPDATES.md) · [Home banner (carousel) API](BANNER_API.md) · [Lubist Partner (vendor app) — README](../../lubist_vendor_application/README.md)
 
 **Referenced by:** [Insylo AI WhatsApp API (vendor reference)](insyloai_api_docs.md)
 
