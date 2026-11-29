@@ -158,6 +158,10 @@ Empty lists and `false` booleans are dropped (they mean "don't filter").
               "id": "uuid|null", "url": "https://...|null", "query": "text|null" } }
 ```
 
+A campaign's `image_url` goes out as Expo `richContent: {"image": url}` (send and test send).
+Android shows it as the expanded big picture with no app change; iOS would need a
+Notification Service Extension. Transactional pushes carry no image.
+
 `action.id` is required for salon/product/booking/order, `query` for search, and `url` must
 be https. Only types the customer app can route are allowed (there is no public lookup that
 turns a service or category id into a screen). An app build that doesn't know a type opens

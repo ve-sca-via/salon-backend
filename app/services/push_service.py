@@ -38,9 +38,14 @@ def build_message(
     body: str,
     data: Dict[str, Any],
     channel_id: str,
+    image_url: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """One Expo push message. `channel_id` must match an Android channel the app created."""
-    return {
+    """
+    One Expo push message. `channel_id` must match an Android channel the app created.
+    `image_url` becomes Expo's `richContent.image` (the big picture in the banner):
+    Android shows it as-is; iOS would need a Notification Service Extension.
+    """
+    message = {
         "to": token,
         "title": title,
         "body": body,
@@ -49,6 +54,9 @@ def build_message(
         "priority": "high",
         "channelId": channel_id,
     }
+    if image_url:
+        message["richContent"] = {"image": image_url}
+    return message
 
 
 class PushService:
