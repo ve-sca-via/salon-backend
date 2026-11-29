@@ -443,6 +443,20 @@ def test_send_now_writes_inbox_and_pushes(client_as, db, fake_expo, no_quiet_hou
     assert messages[0]["channelId"] == "offers"
     assert messages[0]["data"]["action"] == {"type": "offers", "id": None, "url": None, "query": None}
     assert messages[0]["data"]["inbox_id"] == pushed[0]["id"]
+    assert "richContent" not in messages[0]                          # no image, no richContent
+
+
+def test_campaign_image_goes_into_the_push(client_as, fake_expo, no_quiet_hours):
+    client = client_as()
+    image = "https://res.cloudinary.com/demo/image/upload/offer.png"
+    c = _draft(client, image_url=image)
+    client.post(f"{ADMIN}/{c['id']}/send")
+    sent = [m for call in fake_expo.calls for m in call]
+    assert sent and all(m["richContent"] == {"image": image} for m in sent)
+
+    fake_expo.calls.clear()
+    client.post(f"{ADMIN}/{c['id']}/test", json={"email": "asha@example.com"})
+    assert fake_expo.calls[-1][0]["richContent"] == {"image": image}
 
 
 def test_send_twice_is_rejected(client_as, fake_expo, no_quiet_hours):

@@ -230,6 +230,7 @@ class NotificationService:
                         r["expo_push_token"], r["title"], r["body"],
                         _push_data(r["inbox_id"], campaign_id, action, "campaign"),
                         MARKETING_CHANNEL,
+                        campaign.get("image_url"),
                     )
                     for r in with_token
                 ]
@@ -287,7 +288,7 @@ class NotificationService:
         body = render_text(campaign["body"], user.get("full_name"), user.get("city"))
         data = _push_data(None, campaign_id, campaign.get("action") or {"type": "home"}, "campaign_test")
         results = await self.push.send_messages(
-            [build_message(t, title, body, data, MARKETING_CHANNEL) for t in tokens]
+            [build_message(t, title, body, data, MARKETING_CHANNEL, campaign.get("image_url")) for t in tokens]
         )
         return sum(1 for ok in results if ok)
 
