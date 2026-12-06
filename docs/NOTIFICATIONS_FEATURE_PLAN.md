@@ -3,7 +3,7 @@ title: Push notifications — plan
 area: backend
 type: plan
 status: current
-updated: 2026-11-29
+updated: 2026-12-06
 read_when: Working on push notifications, notification campaigns, the in-app inbox, or booking/order notifications in either mobile app.
 related:
   - backend/docs/MIGRATION_SAFETY.md
@@ -48,6 +48,7 @@ compose, targeting, storage and sending all live in our stack.
 | Customer app push, inbox, bell, opt-out (phase 2) | Built on customer-app branch `feat/push-notifications` (version 1.1.0); Firebase + FCM key in place; never run on a device |
 | Admin panel Notifications page (phase 3) | Built on admin `dev`, gated by `push_notifications`; 202 admin tests pass |
 | Customer transactional pushes | Built (phase 4): booking confirmed / cancelled / reminder, order shipped / delivered / cancelled / refunded; reminder migration not applied |
+| RM pushes (Partner app): request approved / rejected / salon live | Built on `dev` 2026-12-06, mocked tests pass; migration `20261206000000` **not applied anywhere**; never run on a device |
 
 ---
 
@@ -71,6 +72,39 @@ booking_number }`. A push failure is logged and swallowed; it can never fail a b
 
 Device check without a booking: `python scripts/send_test_push.py` (`--list` shows
 registered phones).
+
+---
+
+## Built: relationship-manager pushes (Partner app)
+
+RMs use the Partner app (`relationship_manager` is in `PARTNER_APP_ROLES`). They get a
+banner for three events on their own join requests. Code: `app/services/rm_notifications.py`
+(`RMNotifications`); every method logs and swallows errors, so a push never breaks the
+approval, rejection or payment that triggered it.
+
+| Event | Fired from | Copy |
+|---|---|---|
+| Approved | `VendorApprovalService.send_approval_notifications` (not for `vendor_only` re-sends) | "Approved: <name>" + points earned (`rm_score`) and next step |
+| Rejected | `VendorApprovalService.reject_vendor_request`, after the email | "Sent back: <name>" + reason (cut to 140 chars) |
+| Salon live | `salon_live_if_ready(salon_id)` | "<name> is live on Lubist" (buyer requests get different wording) |
+
+**Salon live** means `is_active`, `is_verified` and `registration_fee_paid` are all true. Those
+flags flip in several places (`link_vendor_to_salon`, `process_vendor_payment`, the payment
+service's `_finish_vendor_registration`, and admin `update_salon` when it touches one of
+`LIVE_FLAGS`), so each calls `salon_live_if_ready`. It claims the push with one conditional
+UPDATE that sets `salons.rm_live_notified_at` only where all three flags are true and the
+column is still null; only the caller that wins the claim sends. Webhook and verify racing,
+or an admin toggling flags off and on, can't send it twice. Salons with no RM join request
+are skipped.
+
+**Migration** `20261206000000_add_salon_rm_live_notified_at.sql` adds the column and stamps
+salons that are already live, so turning this on doesn't notify about old salons. Apply
+before deploying the code (the claim UPDATE fails without the column, and the push is
+skipped - logged, not raised).
+
+**Payload:** `{type: "vendor_request", request_id, status: "approved" | "rejected" | "live"}`,
+Android channel `submissions`. The app opens the submission on tap and refetches every `['rm']`
+query when one arrives. Tests: `tests/test_rm_notifications_mocked.py`.
 
 ---
 

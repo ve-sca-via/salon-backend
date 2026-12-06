@@ -21,6 +21,7 @@ from app.schemas import (
 )
 from app.services.booking_service import BookingService
 from app.services.customer_notifications import CustomerNotifications
+from app.services.rm_notifications import RMNotifications
 from app.services.activity_log_service import ActivityLogService
 from app.services.config_service import ConfigService
 from app.services.service_taxonomy import ServiceTaxonomyResolver
@@ -874,6 +875,10 @@ class VendorService:
         logger.info(f"Vendor {user_id} linked to salon {salon_id}")
         logger.info("Salon automatically verified upon vendor registration")
 
+        # Verified is often the last of the three "live" flags (a waived fee
+        # activates at approval), so this can be the moment the salon goes live.
+        await RMNotifications(self.db).salon_live_if_ready(salon_id)
+
         return response.data[0] if response.data else update_data
 
     async def process_vendor_payment(
@@ -911,6 +916,7 @@ class VendorService:
         
         # Update salon with payment info
         self.db.table("salons").update(payment_data).eq("id", salon_id).execute()
+        await RMNotifications(self.db).salon_live_if_ready(salon_id)
         
         logger.info(f"Payment processed successfully for salon: {business_name}")
         

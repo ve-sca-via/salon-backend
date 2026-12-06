@@ -138,7 +138,7 @@ before its release (`1.5.0-beta.1 < 1.5.0`); build metadata is ignored.
 | Rule | Switch (env / system_config) | Effect |
 | --- | --- | --- |
 | Vendors out of the customer app | `ENFORCE_PARTNER_APP_FOR_VENDORS` / `enforce_partner_app_for_vendors` | `vendor` + `X-Client-App: customer-app` -> `403 {"message": "Salon partner accounts use the Lubist Partner app.", "error_code": "USE_PARTNER_APP"}`. `regular_buyer` + `customer-app` -> same `USE_PARTNER_APP` code, message "Business buyer accounts use the Lubist Partner app." |
-| Partner app is for business accounts | `ENFORCE_PARTNER_APP_ROLES` / `enforce_partner_app_roles` | `X-Client-App: partner-app` + any role other than `vendor` / `regular_buyer` -> `403 USE_CUSTOMER_APP` |
+| Partner app is for business accounts | `ENFORCE_PARTNER_APP_ROLES` / `enforce_partner_app_roles` | `X-Client-App: partner-app` + any role other than `vendor` / `regular_buyer` / `relationship_manager` -> `403 USE_CUSTOMER_APP` |
 | Strict: vendors must identify their app | `REQUIRE_CLIENT_APP_HEADER_FOR_VENDORS` / `require_client_app_header_for_vendors` | `vendor` or `regular_buyer` with no (or an unrecognised) `X-Client-App` -> `403 USE_PARTNER_APP` |
 
 All three default **off**. `web` and `admin-panel` are never blocked by any rule.
@@ -161,7 +161,13 @@ Customers, admins and RMs are only ever affected by the partner-app rule.
 **Decision (2026-11-25): `regular_buyer` is a Partner-app role.** Business buyers
 log in to the Partner app by phone OTP and shop wholesale there (catalog, cart,
 checkout, orders); only the registration fee is paid on the website, because of
-Google Play's payments policy. `PARTNER_APP_ROLES = ("vendor", "regular_buyer")`.
+Google Play's payments policy.
+
+**Decision (2026-12-06): `relationship_manager` is a Partner-app role.** RMs get
+the web RM portal's features in the app (dashboard, add salon / regular buyer,
+drafts, submissions, leaderboard, profile) and pushes when a request is approved,
+rejected or goes live (`app/services/rm_notifications.py`).
+`PARTNER_APP_ROLES = ("vendor", "regular_buyer", "relationship_manager")`.
 The backend no longer sends `USE_WEB_PORTAL`; both apps still understand the code
 so older builds keep working if it ever comes back.
 

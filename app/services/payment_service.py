@@ -25,6 +25,7 @@ from app.services.config_service import ConfigService
 from app.services.payment_intent_service import PaymentIntentService
 from app.services.pricing_service import PricingService, LineItem
 from app.services.email import email_service
+from app.services.rm_notifications import RMNotifications
 
 logger = logging.getLogger(__name__)
 
@@ -585,6 +586,9 @@ class PaymentService:
                     "registration_fee_paid": True,
                     "updated_at": "now()"
                 }).eq("id", salon_id))
+                # Live once the owner has also registered (verified). Claimed
+                # atomically, so the verify call and the webhook can't both send.
+                await RMNotifications(self.db).salon_live_if_ready(salon_id)
 
                 # Link payment to salon (also the marker that activation happened)
                 await db_exec(self.db.table("vendor_registration_payments").update({

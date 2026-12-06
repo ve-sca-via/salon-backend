@@ -69,9 +69,10 @@ NATIVE_PLATFORMS = (PLATFORM_IOS, PLATFORM_ANDROID)
 
 # Roles that run a salon/business account. Kept out of the customer app.
 BUSINESS_ROLES = ("vendor", "regular_buyer")
-# Roles the Lubist Partner app supports: salon partners and business buyers
-# (regular_buyer, who shop wholesale there - see docs/REGULAR_BUYER_WORKFLOW.md).
-PARTNER_APP_ROLES = ("vendor", "regular_buyer")
+# Roles the Lubist Partner app supports: salon partners, business buyers
+# (regular_buyer, who shop wholesale there - see docs/REGULAR_BUYER_WORKFLOW.md)
+# and relationship managers, who onboard both from the field.
+PARTNER_APP_ROLES = ("vendor", "regular_buyer", "relationship_manager")
 
 APP_UPDATE_REQUIRED = "APP_UPDATE_REQUIRED"
 USE_PARTNER_APP = "USE_PARTNER_APP"

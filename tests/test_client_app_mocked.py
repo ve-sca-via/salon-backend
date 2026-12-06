@@ -446,10 +446,10 @@ def test_vendor_block_decisions():
 
 
 def test_partner_app_role_decisions():
-    # Business buyers shop in the Partner app too.
-    for role in ("vendor", "regular_buyer"):
+    # Business buyers shop in the Partner app too, and RMs onboard from it.
+    for role in ("vendor", "regular_buyer", "relationship_manager"):
         assert ca.client_role_violation("partner-app", role, PARTNER_ROLES) is None
-    for role in ("customer", "admin", "relationship_manager"):
+    for role in ("customer", "admin"):
         v = ca.client_role_violation("partner-app", role, PARTNER_ROLES)
         assert (v.status_code, v.error_code) == (403, "USE_CUSTOMER_APP")
     # Rule is scoped to the partner app.
@@ -688,7 +688,9 @@ def test_partner_app_rule_in_get_current_user(guarded_app, flags):
         r = guarded_app.get("/api/whoami", headers=_auth(guarded_app.token_for(role), PARTNER_APP_HDR))
         assert r.status_code == 403
         assert r.json()["error_code"] == "USE_CUSTOMER_APP"
-    assert guarded_app.get("/api/whoami", headers=_auth(guarded_app.token_for("vendor"), PARTNER_APP_HDR)).status_code == 200
+    for role in ("vendor", "relationship_manager"):
+        r = guarded_app.get("/api/whoami", headers=_auth(guarded_app.token_for(role), PARTNER_APP_HDR))
+        assert r.status_code == 200, role
 
 
 def test_strict_mode_in_get_current_user(guarded_app, flags):
