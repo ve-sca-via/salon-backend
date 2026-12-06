@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from app.services.geocoding import geocoding_service
 from app.services.email import email_service
 from app.services.owner_identity import find_owner_conflicts
+from app.services.rm_notifications import RMNotifications
 from app.services.config_service import ConfigService
 from app.core.auth import create_registration_token
 from app.schemas.response.vendor import VendorJoinRequestResponse
@@ -270,6 +271,14 @@ class VendorApprovalService:
 
         if vendor_only:
             return result
+
+        await RMNotifications(self.db).request_approved(
+            rm_id=request_data.rm_id,
+            request_id=request_id,
+            business_name=request_data.business_name,
+            request_type=getattr(request_data, "request_type", None),
+            points=config.get("rm_score"),
+        )
 
         try:
             if rm_email and rm_name:
@@ -1023,6 +1032,13 @@ class VendorApprovalService:
                 logger.warning(f"Failed to send rejection email to {rm_email}")
         except Exception as e:
             logger.warning(f"Could not send RM rejection notification: {str(e)}")
+
+        await RMNotifications(self.db).request_rejected(
+            rm_id=request_data.get("rm_id"),
+            request_id=request_id,
+            business_name=request_data.get("business_name") or "Your submission",
+            reason=admin_notes,
+        )
         
         logger.info(f"Vendor request {request_id} rejected")
         
