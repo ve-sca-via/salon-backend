@@ -9,6 +9,10 @@ from app.schemas.request.vendor import SalonUpdate
 from dataclasses import dataclass
 from app.utils.location_text import normalize_city_name
 from app.core.database import db_exec
+from app.services.rm_notifications import RMNotifications
+
+# The three flags that together make a salon publicly listed (see get_public_salons).
+LIVE_FLAGS = {"is_active", "is_verified", "registration_fee_paid"}
 
 logger = logging.getLogger(__name__)
 
@@ -442,6 +446,9 @@ class SalonService:
             raise ValueError("Salon not found or update failed")
         
         logger.info(f"Salon {salon_id} updated: {list(safe_updates.keys())}")
+
+        if LIVE_FLAGS & safe_updates.keys():
+            await RMNotifications(self.db).salon_live_if_ready(salon_id)
         
         return response.data[0]
     
