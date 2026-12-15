@@ -280,16 +280,38 @@ class UserService:
 
             updated_user = response.data[0]
 
-            # Deactivating an RM also deactivates their RM profile
-            if filtered_updates.get("is_active") is False and current_role == "relationship_manager":
+            # An RM's rm_profiles.is_active mirrors profiles.is_active, both ways:
+            # RM Management filters on it, so a reactivated RM must come back too.
+            if "is_active" in filtered_updates and current_role == "relationship_manager":
+                active = filtered_updates["is_active"]
                 try:
-                    self.db.table("rm_profiles").update({"is_active": False}).eq("id", user_id).execute()
-                    logger.info(f"RM profile also deactivated for user {user_id}")
+                    self.db.table("rm_profiles").update({"is_active": active}).eq("id", user_id).execute()
+                    logger.info(f"RM profile is_active={active} for user {user_id}")
                 except Exception as e:
-                    logger.warning(f"Failed to deactivate RM profile for {user_id}: {str(e)}")
+                    logger.warning(f"Failed to sync RM profile is_active for {user_id}: {str(e)}")
+
+            # Suspending a salon owner also takes their salon(s) off the site, so
+            # customers can't book a salon nobody can manage. Reactivating does NOT
+            # re-list them: the admin does that on the Salons page when ready.
+            salons_hidden = 0
+            if filtered_updates.get("is_active") is False and current_role == "vendor":
+                try:
+                    hidden = (
+                        self.db.table("salons").update({"is_active": False})
+                        .eq("vendor_id", user_id).eq("is_active", True).execute()
+                    )
+                    salons_hidden = len(hidden.data or [])
+                    logger.info(f"Vendor {user_id} suspended: {salons_hidden} salon(s) deactivated")
+                except Exception as e:
+                    logger.warning(f"Failed to deactivate salons of suspended vendor {user_id}: {str(e)}")
 
             logger.info(f"User {user_id} updated: {list(filtered_updates.keys())}")
-            return {"success": True, "message": "User updated successfully", "data": updated_user}
+            return {
+                "success": True,
+                "message": "User updated successfully",
+                "data": updated_user,
+                "salons_hidden": salons_hidden,
+            }
 
         except ValueError:
             raise

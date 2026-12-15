@@ -52,7 +52,7 @@ always overrides the two registration-fee keys.
 
 | Key | Default in code | Meaning |
 |---|---|---|
-| `rm_score_per_approval` | — | Points an RM earns when a vendor they onboarded is approved |
+| `rm_score_per_approval` | 10 | Points an RM earns when a vendor they onboarded is approved |
 | `rm_rejection_penalty` | 5 | Points deducted when an admin rejects their submission |
 
 ## Client apps & versioning (optional)

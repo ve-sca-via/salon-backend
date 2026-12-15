@@ -366,6 +366,58 @@ def test_update_deactivating_rm_also_deactivates_rm_profile(us):
     assert us.db.table("rm_profiles").rows[0]["is_active"] is False
 
 
+def test_update_reactivating_rm_also_reactivates_rm_profile(us):
+    # Suspend then reactivate from Users: RM Management filters on
+    # rm_profiles.is_active, so it has to come back on as well.
+    user = us.seed_profile(role="relationship_manager")
+    us.seed_rm_profile(user["id"], is_active=False)
+    us.login_admin()
+
+    r = us.client.put(f"{USERS}/{user['id']}", json={"is_active": True})
+    assert r.status_code == 200, r.text
+    assert us.db.table("rm_profiles").rows[0]["is_active"] is True
+
+
+def _seed_salon(us, vendor_id, is_active=True):
+    row = {"id": str(uuid.uuid4()), "vendor_id": vendor_id, "is_active": is_active}
+    us.db.table("salons").rows.append(row)
+    return row
+
+
+def test_suspending_vendor_hides_their_salons_only(us):
+    vendor = us.seed_profile(role="vendor")
+    other = us.seed_profile(role="vendor")
+    mine = _seed_salon(us, vendor["id"])
+    theirs = _seed_salon(us, other["id"])
+    us.login_admin()
+
+    r = us.client.put(f"{USERS}/{vendor['id']}", json={"is_active": False})
+    assert r.status_code == 200, r.text
+    assert r.json()["salons_hidden"] == 1
+    assert mine["is_active"] is False
+    assert theirs["is_active"] is True
+
+
+def test_reactivating_vendor_does_not_relist_salon(us):
+    # Re-listing is deliberate: the admin does it on the Salons page.
+    vendor = us.seed_profile(role="vendor", is_active=False)
+    salon = _seed_salon(us, vendor["id"], is_active=False)
+    us.login_admin()
+
+    r = us.client.put(f"{USERS}/{vendor['id']}", json={"is_active": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["salons_hidden"] == 0
+    assert salon["is_active"] is False
+
+
+def test_suspending_customer_touches_no_salon(us):
+    customer = us.seed_profile(role="customer")
+    us.login_admin()
+    r = us.client.put(f"{USERS}/{customer['id']}", json={"is_active": False})
+    assert r.status_code == 200, r.text
+    assert r.json()["salons_hidden"] == 0
+
+
 def test_update_not_found_is_404(us):
     us.login_admin()
     r = us.client.put(f"{USERS}/{uuid.uuid4()}", json={"full_name": "X"})

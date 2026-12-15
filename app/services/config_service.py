@@ -200,13 +200,13 @@ AVAILABLE_SYSTEM_CONFIGS = [
         "config_key": "rm_score_per_approval",
         "label": "RM Score Per Approval",
         "config_type": "number",
-        "description": "Score increment applied when a Relationship Manager approves a vendor."
+        "description": "Points a Relationship Manager earns when an admin approves a salon or buyer they submitted."
     },
     {
         "config_key": "rm_rejection_penalty",
         "label": "RM Rejection Penalty",
         "config_type": "number",
-        "description": "Score decrement applied when a Relationship Manager rejects a vendor."
+        "description": "Points deducted from a Relationship Manager when an admin rejects a salon or buyer they submitted."
     },
     {
         "config_key": "max_booking_advance_days",
