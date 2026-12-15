@@ -352,6 +352,9 @@ class RMService:
         profile_updates = {k: v for k, v in update_payload.items() if k in profile_fields}
         rm_updates = {k: v for k, v in update_payload.items() 
                      if k not in profile_fields and k not in protected_fields}
+        # rm_profiles.is_active mirrors profiles.is_active (the list filter reads it)
+        if "is_active" in profile_updates:
+            rm_updates["is_active"] = profile_updates["is_active"]
         
         # Update profiles table if there are profile fields to update
         if profile_updates:
