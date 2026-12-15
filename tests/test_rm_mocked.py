@@ -781,6 +781,16 @@ def test_admin_update_rm_happy(rm):
     assert rm.db.table("rm_profiles").rows[0]["manager_notes"] == "note"
 
 
+def test_admin_update_rm_is_active_syncs_rm_profile(rm):
+    rm_id = rm.seed_rm(is_active=False)
+    rm.login_admin()
+
+    r = rm.client.put(f"{ADMIN_RMS}/{rm_id}", json={"is_active": True})
+    assert r.status_code == 200, r.text
+    assert rm.db.table("profiles").rows[0]["is_active"] is True
+    assert rm.db.table("rm_profiles").rows[0]["is_active"] is True
+
+
 def test_admin_update_rm_employee_id_ignored(rm):
     rm_id = rm.seed_rm(employee_id="RM0001")
     rm.login_admin()
