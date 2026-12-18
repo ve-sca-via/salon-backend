@@ -210,6 +210,10 @@ def test_dashboard_stats(ad):
     # revenue: 100 (booking payment) + 500 (registration) this month
     ad.add("payments", status="success", amount=100, created_at=now)
     ad.add("vendor_registration_payments", status="success", amount=500, payment_completed_at=now)
+    # + 250 paid product order (F-14); refunded and unpaid orders do not count
+    ad.add("product_orders", payment_status="completed", total_amount=250, created_at=now)
+    ad.add("product_orders", payment_status="refunded", total_amount=999, created_at=now)
+    ad.add("product_orders", payment_status="pending", total_amount=999, created_at=now)
 
     ad.login_admin()
     r = ad.client.get(STATS)
@@ -222,8 +226,8 @@ def test_dashboard_stats(ad):
     assert s["total_rms"] == 2
     assert s["total_bookings"] == 3
     assert s["today_bookings"] == 1
-    assert s["total_revenue"] == 600.0
-    assert s["this_month_revenue"] == 600.0
+    assert s["total_revenue"] == 850.0
+    assert s["this_month_revenue"] == 850.0
 
 
 def test_dashboard_stats_empty(ad):
