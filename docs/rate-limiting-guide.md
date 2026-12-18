@@ -43,6 +43,11 @@ the platform overwrites it: set `CLIENT_IP_HEADER=do-connecting-ip`, then remove
 raw fields from `LoggingMiddleware`. If it shows the forged value, it is not safe; leave
 it unset.
 
+**Result on DigitalOcean prod, 2026-12-18:** a request forged with `X-Forwarded-For: 203.0.113.7` and
+`do-connecting-ip: 203.0.113.8` arrived with `do-connecting-ip` holding the real caller IP: App
+Platform overwrites it, so `CLIENT_IP_HEADER=do-connecting-ip` is safe there. Through the web app,
+`do-connecting-ip` is the Vercel server's IP, which is why step 1 comes first.
+
 ## Limits in force
 
 | Scope | Limit | Where |
