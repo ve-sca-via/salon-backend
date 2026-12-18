@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 
 import pytest
 from fastapi import HTTPException
-from jose import jwt
+import jwt
 
 from app.core.auth import (
     create_access_token,

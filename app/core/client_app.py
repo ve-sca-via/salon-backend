@@ -35,7 +35,7 @@ from time import monotonic
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import status
-from jose import jwt
+import jwt
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
@@ -533,7 +533,7 @@ def role_from_auth_result(result: Any) -> Optional[str]:
         token = holder.get("access_token")
         if token:
             try:
-                return jwt.get_unverified_claims(token).get("user_role")
+                return jwt.decode(token, options={"verify_signature": False}).get("user_role")
             except Exception:
                 return None
     return None
