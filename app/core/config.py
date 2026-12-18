@@ -102,7 +102,21 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str
     ACCESS_TOKEN_EXPIRE_MINUTES: int
     REFRESH_TOKEN_EXPIRE_DAYS: int
-    
+
+    # Shared with the Next web app (its BACKEND_PROXY_SECRET). The web app's
+    # server calls the backend on behalf of browsers, so the connection IP is
+    # Vercel's, not the user's. When a request carries this secret, the
+    # X-Lubist-Client-IP it sends is trusted as the user's IP for rate limits
+    # and logs. Empty = never trusted (every request keyed on its connection IP).
+    TRUSTED_PROXY_SECRET: str = ""
+
+    # Header the hosting platform sets to the real client IP (DigitalOcean
+    # documents `do-connecting-ip`). Set it ONLY after confirming the platform
+    # overwrites a client-sent value -- otherwise anyone can pick their IP.
+    # Empty = fall back to X-Forwarded-For as uvicorn's ProxyHeadersMiddleware
+    # reads it, which today trusts the client-controlled leftmost entry.
+    CLIENT_IP_HEADER: str = ""
+
     # =====================================================
     # PAYMENT GATEWAY (RAZORPAY)
     # =====================================================

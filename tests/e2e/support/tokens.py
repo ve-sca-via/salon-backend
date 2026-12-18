@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from jose import jwt
+import jwt
 
 
 def phone_verification_token(secret: str, phone_e164: str, algorithm: str = "HS256") -> str:

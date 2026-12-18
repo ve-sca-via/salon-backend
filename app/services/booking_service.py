@@ -20,6 +20,9 @@ from app.services.pricing_service import PricingService, LineItem, effective_ser
 
 logger = logging.getLogger(__name__)
 
+# A booking can be cancelled only while it is still open.
+CANCELLABLE_BOOKING_STATUSES = frozenset({"pending", "confirmed"})
+
 
 class BookingService:
     """
@@ -686,10 +689,10 @@ class BookingService:
             
             booking_data = booking_response.data
 
-            if booking_data.get("status") in ("completed", "cancelled"):
+            if booking_data.get("status") not in CANCELLABLE_BOOKING_STATUSES:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Cannot cancel {booking_data['status']} booking"
+                    detail=f"Cannot cancel a {str(booking_data.get('status')).replace('_', '-')} booking"
                 )
 
             booking_date_raw = booking_data.get("booking_date")
@@ -737,22 +740,23 @@ class BookingService:
                 "cancelled_at": datetime.utcnow().isoformat(),
                 "updated_by": current_user_id,
             }
+            # Only while still pending/confirmed: if the salon marked it
+            # completed or no-show since we read it, the cancel must not win.
             response = (
                 await db_exec(self.db.table("bookings")
                 .update(update_data)
-                .eq("id", booking_id))
+                .eq("id", booking_id)
+                .in_("status", list(CANCELLABLE_BOOKING_STATUSES)))
             )
-            
+
             cancelled_booking = response.data[0] if response.data else None
             if not cancelled_booking:
-                # Re-fetch in case client returned no rows (should not happen with service role)
-                refetch = await db_exec(self.db.table("bookings").select("*").eq("id", booking_id).single())
-                cancelled_booking = refetch.data
-                if not cancelled_booking or cancelled_booking.get("status") != "cancelled":
-                    raise HTTPException(
-                        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                        detail="Failed to cancel booking"
-                    )
+                # Someone else changed it first (salon completed it, or a
+                # second cancel landed) -- don't send the emails again.
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This booking was just updated. Refresh and try again"
+                )
             
             # Send cancellation emails to customer and vendor
             await self._send_cancellation_emails(booking_data, reason)

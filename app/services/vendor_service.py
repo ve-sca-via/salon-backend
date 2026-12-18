@@ -28,6 +28,9 @@ from app.services.service_taxonomy import ServiceTaxonomyResolver
 
 logger = logging.getLogger(__name__)
 
+# Booking statuses a vendor can no longer move a booking out of.
+FINAL_BOOKING_STATUSES = frozenset({"cancelled", "completed", "no_show"})
+
 # Fields a vendor may change on their own salon via PUT /vendors/salon. An
 # allowlist (not a denylist) so admin-only fields added to the shared
 # `SalonUpdate` schema later are protected by default. Deliberately excluded:
@@ -611,12 +614,31 @@ class VendorService:
             
             # Verify booking belongs to vendor's salon
             previous_status = await self._verify_booking_ownership(booking_id, salon_id)
-            
-            # Update status
-            update_data = {"status": new_status}
-            
-            response = self.db.table("bookings").update(update_data).eq("id", booking_id).execute()
-            
+
+            # Cancelled, completed and no-show are final: a vendor must not
+            # revive a booking the customer cancelled (that also sent a review
+            # request) or flip one final outcome into another.
+            if previous_status in FINAL_BOOKING_STATUSES:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"This booking is already {previous_status.replace('_', ' ')} and can't be changed"
+                )
+
+            # Conditional on the status we just read, so a customer cancelling
+            # at the same moment can't be overwritten.
+            response = (
+                self.db.table("bookings")
+                .update({"status": new_status})
+                .eq("id", booking_id)
+                .eq("status", previous_status)
+                .execute()
+            )
+            if not response.data:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This booking was changed by someone else. Refresh and try again"
+                )
+
             logger.info(f"Vendor {vendor_id} updated booking {booking_id} status to {new_status}")
             
             # Customer push + inbox row when a pending booking gets confirmed.

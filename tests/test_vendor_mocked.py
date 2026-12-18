@@ -740,6 +740,45 @@ def test_vendor_confirming_a_pending_booking_notifies_the_customer(vd, monkeypat
     assert calls == ([bk["id"]] if notified else [])
 
 
+@pytest.mark.parametrize("final", ["cancelled", "completed", "no_show"])
+@pytest.mark.parametrize("target", ["confirmed", "completed", "no_show"])
+def test_final_booking_status_cannot_be_changed_409(vd, monkeypatch, final, target):
+    """F-04: a cancelled booking must not be revived as completed (which also
+    sent the customer a review request), nor one final outcome flipped."""
+    sent = []
+
+    async def _spy_review(self, booking_id):
+        sent.append(booking_id)
+    monkeypatch.setattr(BookingService, "_send_review_request_email", _spy_review)
+
+    s = vd.seed_salon()
+    bk = vd.seed_booking(s["id"], status=final)
+    r = vd.client.put(f"{VENDORS}/bookings/{bk['id']}/status", json={"status": target})
+    assert r.status_code == 409, r.text
+    assert vd.db.table("bookings").rows[0]["status"] == final
+    assert sent == []
+
+
+def test_update_booking_status_lost_race_409(vd, monkeypatch):
+    """The write is conditional on the status that was read: if the customer
+    cancels between the read and the write, the vendor's update matches no row."""
+    s = vd.seed_salon()
+    bk = vd.seed_booking(s["id"], status="confirmed")
+
+    from app.services.vendor_service import VendorService
+    real_verify = VendorService._verify_booking_ownership
+
+    async def _read_then_customer_cancels(self, booking_id, salon_id):
+        prev = await real_verify(self, booking_id, salon_id)
+        vd.db.table("bookings").rows[0]["status"] = "cancelled"
+        return prev
+    monkeypatch.setattr(VendorService, "_verify_booking_ownership", _read_then_customer_cancels)
+
+    r = vd.client.put(f"{VENDORS}/bookings/{bk['id']}/status", json={"status": "completed"})
+    assert r.status_code == 409, r.text
+    assert vd.db.table("bookings").rows[0]["status"] == "cancelled"
+
+
 def test_update_booking_status_invalid_400(vd):
     s = vd.seed_salon()
     bk = vd.seed_booking(s["id"])

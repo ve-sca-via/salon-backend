@@ -634,6 +634,22 @@ def test_cancel_booking_already_cancelled_rejected(bk):
     assert exc.value.status_code == 400
 
 
+def test_cancel_booking_no_show_rejected(bk):
+    """F-04: a no-show is a final outcome; the customer can't erase it by cancelling."""
+    customer = bk.seed_profile()
+    salon = bk.seed_salon()
+    booking = bk.seed_booking(customer_id=customer["id"], salon_id=salon["id"],
+                              status="no_show")
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(bk.service().cancel_booking(
+            booking_id=booking["id"], reason=None,
+            current_user_id=customer["id"], current_user_role="customer",
+        ))
+    assert exc.value.status_code == 400
+    assert bk.db.table("bookings").rows[0]["status"] == "no_show"
+
+
 def test_cancel_booking_past_date_rejected(bk):
     customer = bk.seed_profile()
     salon = bk.seed_salon()
