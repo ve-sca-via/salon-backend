@@ -1,7 +1,7 @@
 """
 Request schemas for RM endpoints
 """
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, UUID4
 from typing import Optional, List
 
 from .base import IndianMobile, PartialUpdateModel
@@ -21,3 +21,8 @@ class RMProfileUpdate(PartialUpdateModel):
     assigned_territories: Optional[List[str]] = Field(None, description="Updates rm_profiles.assigned_territories")
     joining_date: Optional[str] = Field(None, description="Updates rm_profiles.joining_date - ISO date string (YYYY-MM-DD)")
     manager_notes: Optional[str] = Field(None, description="Updates rm_profiles.manager_notes")
+
+
+class RMSalonReassign(BaseModel):
+    """Move all of an RM's salons to another active RM (admin)."""
+    to_rm_id: UUID4 = Field(..., description="Active RM who takes over the salons")

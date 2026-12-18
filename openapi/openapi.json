@@ -6601,6 +6601,22 @@
         "title": "RMProfileUpdateResponse",
         "type": "object"
       },
+      "RMSalonReassign": {
+        "description": "Move all of an RM's salons to another active RM (admin).",
+        "properties": {
+          "to_rm_id": {
+            "description": "Active RM who takes over the salons",
+            "format": "uuid4",
+            "title": "To Rm Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to_rm_id"
+        ],
+        "title": "RMSalonReassign",
+        "type": "object"
+      },
       "RMSalonsListResponse": {
         "description": "Response for RM's salons list",
         "properties": {
@@ -12144,6 +12160,66 @@
           }
         ],
         "summary": "Update Rm Profile",
+        "tags": [
+          "admin",
+          "admin-rms"
+        ]
+      }
+    },
+    "/api/v1/admin/rms/{rm_id}/reassign-salons": {
+      "post": {
+        "description": "Move all salons assigned to this RM to another active RM (audit F-24).\n\nFor an RM who has left: their salons would otherwise have nobody. The RM's\nown requests, counters and points are not moved.",
+        "operationId": "admin_reassign_rm_salons",
+        "parameters": [
+          {
+            "description": "Resource UUID",
+            "in": "path",
+            "name": "rm_id",
+            "required": true,
+            "schema": {
+              "description": "Resource UUID",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Rm Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RMSalonReassign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reassign Rm Salons",
         "tags": [
           "admin",
           "admin-rms"
