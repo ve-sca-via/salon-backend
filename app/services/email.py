@@ -965,6 +965,57 @@ class EmailService:
             logger.error(f"Failed to send admin '{email_type}' notification: {str(e)}")
             return False
 
+    async def send_payment_sweep_alert(self, *, recovered: list, attention: list) -> bool:
+        """
+        Tell admin what the stuck-payment sweep found (audit F-01).
+
+        `recovered`: captured payments no callback or webhook had completed; the
+        sweep completed them. `attention`: money held or taken that it could not
+        complete. Items are dicts from PaymentReconciler.
+        """
+        from app.services.payment_reconciliation import FLOW_LABELS
+
+        rows = []
+        for item in attention:
+            rows.append((
+                f"NEEDS ACTION · {FLOW_LABELS.get(item['flow'], item['flow'])}",
+                f"{item['amount']} · payment {item['payment_id']} · order {item['order_id']} — {item['problem']}",
+            ))
+        for item in recovered:
+            rows.append((
+                f"Recovered · {FLOW_LABELS.get(item['flow'], item['flow'])}",
+                f"{item['amount']} · payment {item['payment_id']} · order {item['order_id']} → {item['result']}",
+            ))
+
+        if attention:
+            heading = f"{len(attention)} payment(s) need action"
+            subject = f"Payment alert: {len(attention)} payment(s) need action"
+        else:
+            heading = f"{len(recovered)} payment(s) recovered automatically"
+            subject = f"Payment sweep recovered {len(recovered)} payment(s)"
+
+        return await self._send_admin_notification(
+            badge="Payments",
+            title="Payment sweep",
+            heading=heading,
+            intro=(
+                "The payment sweep compares unfinished checkouts with Razorpay. "
+                "A recovered payment means Razorpay took the money but neither the "
+                "customer's browser nor the webhook reached us; the sweep has now "
+                "completed it. Repeated recoveries mean webhooks are not arriving."
+            ),
+            rows=rows,
+            action_note=(
+                "Check items marked NEEDS ACTION in the Razorpay dashboard: capture or "
+                "refund them, and confirm Payment capture is set to Automatic."
+            ),
+            cta_url="https://dashboard.razorpay.com/app/payments",
+            cta_label="Open Razorpay",
+            subject=subject,
+            email_type="payment_sweep_admin",
+            related_entity_type="payment",
+        )
+
     async def send_new_vendor_request_notification_to_admin(
         self,
         business_name: str,

@@ -3,7 +3,7 @@ title: Payment flow audit & open payment incident
 area: backend
 type: incident
 status: open-incident
-updated: 2026-11-12
+updated: 2026-12-18
 read_when: ANY payment work — service checkout, product orders, vendor registration fee, the Razorpay webhook — and to pick up the open "payment debited, no booking" incident.
 related:
   - backend/docs/COUPONS.md
@@ -15,7 +15,7 @@ tags: [backend, web, mobile, incident, open-incident, payments]
 
 # Payment Flow Audit — latency, state machine, race conditions
 
-## ▶ Current status (2026-11-12) — read this first
+## ▶ Current status (2026-12-18) — read this first
 
 - **All four fix phases are deployed to production** (2026-10-11): payment intents,
   the Razorpay webhook (`/api/v1/webhooks/razorpay`), and the off-event-loop DB calls.
@@ -30,7 +30,15 @@ tags: [backend, web, mobile, incident, open-incident, payments]
   **Next step:** in the Razorpay dashboard check the payment status and the webhook
   delivery log. If it's `authorized`, capture it — that fires the webhook and validates
   the recovery path end to end.
-- **C-3 is only half closed:** nothing alerts when an expected webhook never arrives.
+- **C-3 closed by the stuck-payment sweep** (`app/services/payment_reconciliation.py`,
+  run every `PAYMENT_SWEEP_INTERVAL_SECONDS` = 600 by `payment_sweep_task` in
+  `app/core/tasks.py`; built 2026-12-18, audit F-01). It takes every cart intent
+  (`created`/`failed`), pending product order and pending registration payment aged
+  10 min – 6 h, asks Razorpay for the order's payments, and: **captured** → completes it
+  through `RazorpayWebhookService._handle_payment_captured` (the webhook's own code) and
+  emails admin that a webhook was missed; **authorized** → never captures, emails admin
+  to check auto-capture (H-4). Each order is reported once per process. A webhook that
+  never arrives is now found within ~10 minutes instead of by a customer complaint.
 - Still synchronous elsewhere: ~223 DB calls outside the payment path block the event
   loop. `db_exec` (`app/core/database.py`) is the mechanical fix.
 
