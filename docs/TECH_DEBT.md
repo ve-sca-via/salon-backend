@@ -26,7 +26,6 @@ Feature work and product decisions live in their own docs (linked); this is only
 | Item | Where | Why it's not done |
 |---|---|---|
 | **Payment incident:** a real payment with the browser closed never reached the `payment.captured` handler — leading theory is Razorpay auto-capture being off (H-4) | [PAYMENT_FLOW_AUDIT.md](PAYMENT_FLOW_AUDIT.md) → *Current status* | Needs the Razorpay dashboard checked |
-| Nothing alerts when an expected webhook never arrives: no sweep for `payment_intents` stuck at `created` (F-01) | same; `app/core/tasks.py` | The scheduler loop now exists, so a 10-minute sweep can run there; not built yet |
 | CI runs Python **3.13.4**, `runtime.txt` pins **3.11.9** — confirm what DigitalOcean actually runs, then align | `.github/workflows/*.yml`, `runtime.txt` | Unknown which one prod uses |
 | Dependabot: `main` shows 23 open alerts until the 2026-12-18 upgrade (python-jose → PyJWT, python-multipart, Jinja2, setuptools, razorpay 2.x) is promoted from `dev`; after it only `pytest < 9.0.3` remains (test-only) | GitHub → Security, `requirements.txt` | pytest 9 needs a pytest-asyncio bump too; separate change |
 | `supabase-py` pinned to **2.0.3**; bump to ≥ 2.5.0 then delete the `_isolated_options()` workaround | `requirements.txt`, `app/core/database.py` | Scheduled; see [incident](incidents/2026-09-21_admin_user_not_allowed.md) |

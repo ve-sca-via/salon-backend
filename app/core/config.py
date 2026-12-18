@@ -154,6 +154,9 @@ class Settings(BaseSettings):
     # the product rules; override only to test.
     NOTIFICATION_SCHEDULER_ENABLED: bool = True           # sweep for due scheduled campaigns
     NOTIFICATION_SCHEDULER_INTERVAL_SECONDS: int = 60
+    # Stuck-payment sweep (app/services/payment_reconciliation.py, audit F-01).
+    PAYMENT_SWEEP_ENABLED: bool = True
+    PAYMENT_SWEEP_INTERVAL_SECONDS: int = 600
     NOTIFICATION_DAILY_MARKETING_CAP: int = 2              # marketing pushes per user per IST day
     NOTIFICATION_QUIET_HOURS_START: int = 22               # IST hour, marketing blocked from here...
     NOTIFICATION_QUIET_HOURS_END: int = 8                  # ...until here
