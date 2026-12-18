@@ -37,6 +37,7 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.core.client_app import ClientVersionMiddleware
 from app.core.config import settings
+from app.core.rate_limit import client_ip
 from app.core.request_context import (
     REQUEST_ID_HEADER,
     reset_request_id,
@@ -66,12 +67,16 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         request.state.request_id = request_id
         token = set_request_id(request_id)
 
-        client_ip = request.client.host if request.client else "unknown"
         context = {
             "request_id": request_id,
             "method": request.method,
             "path": request.url.path,
-            "client_ip": client_ip,
+            # The same IP the rate limiter keys on.
+            "client_ip": client_ip(request) if request.client else "unknown",
+            # The raw candidates, until settings.CLIENT_IP_HEADER is verified
+            # on prod (audit F-07); drop these two fields once it is set.
+            "forwarded_for": request.headers.get("x-forwarded-for"),
+            "do_connecting_ip": request.headers.get("do-connecting-ip"),
         }
 
         logger.debug(f"-> {request.method} {request.url.path}", extra=context)

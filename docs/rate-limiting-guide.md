@@ -3,7 +3,7 @@ title: Rate limiting
 area: backend
 type: reference
 status: current
-updated: 2026-11-12
+updated: 2026-12-18
 read_when: A client or test gets 429s, scripted logins start failing, or you're adding a sensitive endpoint that needs a limit.
 related:
   - backend/docs/TECH_DEBT.md
@@ -16,6 +16,32 @@ tags: [backend, reference, current, security]
 **SlowAPI**, keyed on client IP, **in-memory fixed window** — so limits are per process
 and reset on every deploy/restart. Setup: `app/core/rate_limit.py`; wired in `main.py`
 (`app.state.limiter` + the 429 handler).
+
+## Which IP
+
+`client_ip()` in `app/core/rate_limit.py` picks the key (request logs show the same
+value as `client_ip`), first match wins:
+
+1. **Web traffic.** The Next app's server calls the backend for its browsers, so the
+   connection is Vercel's. It sends the browser's IP in `X-Lubist-Client-IP` plus
+   `X-Lubist-Proxy-Key`. Believed only when the key equals `TRUSTED_PROXY_SECRET`
+   (Next: `BACKEND_PROXY_SECRET`, same value). The Next proxy drops any browser-sent
+   copies of both headers.
+2. **Platform header**, named by `CLIENT_IP_HEADER` (DigitalOcean documents
+   `do-connecting-ip`). Off by default.
+3. **`X-Forwarded-For`** as uvicorn's `ProxyHeadersMiddleware` resolves it. It runs with
+   `trusted_hosts="*"`, so this is the **leftmost entry, which the caller controls**:
+   verified on prod 2026-12-18, a `/health` request sent with
+   `X-Forwarded-For: 203.0.113.7` was logged from 203.0.113.7. Until step 2 is on,
+   anyone can dodge every per-IP limit by changing that header.
+
+**Turning on step 2.** Request logs carry the raw `forwarded_for` and `do_connecting_ip`
+headers. Send one request with both forged, e.g.
+`curl -H "X-Forwarded-For: 203.0.113.7" -H "do-connecting-ip: 203.0.113.8" <prod>/health`,
+and read its log line. If `do_connecting_ip` shows your real IP rather than 203.0.113.8,
+the platform overwrites it: set `CLIENT_IP_HEADER=do-connecting-ip`, then remove the two
+raw fields from `LoggingMiddleware`. If it shows the forged value, it is not safe; leave
+it unset.
 
 ## Limits in force
 
