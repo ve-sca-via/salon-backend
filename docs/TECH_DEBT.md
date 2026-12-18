@@ -29,7 +29,7 @@ Feature work and product decisions live in their own docs (linked); this is only
 | CI runs Python **3.13.4**, `runtime.txt` pins **3.11.9** — confirm what DigitalOcean actually runs, then align | `.github/workflows/*.yml`, `runtime.txt` | Unknown which one prod uses |
 | Dependabot: `main` shows 23 open alerts until the 2026-12-18 upgrade (python-jose → PyJWT, python-multipart, Jinja2, setuptools, razorpay 2.x) is promoted from `dev`; after it only `pytest < 9.0.3` remains (test-only) | GitHub → Security, `requirements.txt` | pytest 9 needs a pytest-asyncio bump too; separate change |
 | `supabase-py` pinned to **2.0.3**; bump to ≥ 2.5.0 then delete the `_isolated_options()` workaround | `requirements.txt`, `app/core/database.py` | Scheduled; see [incident](incidents/2026-09-21_admin_user_not_allowed.md) |
-| `RateLimits.FILE_UPLOAD`, `PAYMENT_CREATE`, `READ_HEAVY`, `READ_LIGHT`, `PUBLIC_API` are defined but **applied to no route** | `app/core/rate_limit.py` | Apply or delete |
+| `RateLimits.READ_HEAVY`, `READ_LIGHT`, `PUBLIC_API`, `BOOKING_CREATE` are defined but applied to no route; reads fall under the 100/min default | `app/core/rate_limit.py` | Delete them, or apply one where a read is expensive |
 | Rate-limit storage is in-memory — per-process, resets on deploy | `app/core/rate_limit.py` | Fine at one instance; needs Redis if scaled out |
 | `STORAGE_CLIENT_TTL` comment says "before 1-hour token expiry" — the service-role client doesn't expire hourly | `app/core/database.py:162` | Cosmetic |
 | Pydantic v2 deprecations: 7× `.dict()`, 36× class-based `Config` | `app/` | Pre-existing; warnings only |
