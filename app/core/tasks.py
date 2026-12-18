@@ -88,6 +88,36 @@ async def notification_scheduler_task(shutdown_event: asyncio.Event):
     logger.info("Notification scheduler shutdown gracefully")
 
 
+async def payment_sweep_task(shutdown_event: asyncio.Event):
+    """
+    Find payments Razorpay took that no callback or webhook completed, and
+    complete or report them (audit F-01; see app/services/payment_reconciliation.py).
+    """
+    from app.services.payment_reconciliation import PaymentReconciler
+
+    reconciler = PaymentReconciler(get_db())
+    interval = settings.PAYMENT_SWEEP_INTERVAL_SECONDS
+
+    while not shutdown_event.is_set():
+        try:
+            found = await reconciler.sweep()
+            if found["recovered"] or found["attention"]:
+                logger.info(
+                    f"Payment sweep: {len(found['recovered'])} recovered, "
+                    f"{len(found['attention'])} need attention"
+                )
+        except Exception as e:
+            logger.error(f"Payment sweep error: {e}", exc_info=True)
+
+        try:
+            await asyncio.wait_for(shutdown_event.wait(), timeout=interval)
+            break
+        except asyncio.TimeoutError:
+            pass
+
+    logger.info("Payment sweep shutdown gracefully")
+
+
 @asynccontextmanager
 async def lifespan(app):
     """
@@ -102,6 +132,8 @@ async def lifespan(app):
     tasks = [asyncio.create_task(cleanup_expired_tokens_task(shutdown_event))]
     if settings.NOTIFICATION_SCHEDULER_ENABLED:
         tasks.append(asyncio.create_task(notification_scheduler_task(shutdown_event)))
+    if settings.PAYMENT_SWEEP_ENABLED:
+        tasks.append(asyncio.create_task(payment_sweep_task(shutdown_event)))
     logger.info("Background tasks started")
     
     yield
