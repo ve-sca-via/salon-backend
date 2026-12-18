@@ -73,10 +73,6 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             "path": request.url.path,
             # The same IP the rate limiter keys on.
             "client_ip": client_ip(request) if request.client else "unknown",
-            # The raw candidates, until settings.CLIENT_IP_HEADER is verified
-            # on prod (audit F-07); drop these two fields once it is set.
-            "forwarded_for": request.headers.get("x-forwarded-for"),
-            "do_connecting_ip": request.headers.get("do-connecting-ip"),
         }
 
         logger.debug(f"-> {request.method} {request.url.path}", extra=context)

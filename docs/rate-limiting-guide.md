@@ -33,17 +33,14 @@ value as `client_ip`), first match wins:
    `trusted_hosts="*"`, so this is the **leftmost entry, which the caller controls**:
    verified on prod 2026-12-18, a `/health` request sent with
    `X-Forwarded-For: 203.0.113.7` was logged from 203.0.113.7. Until step 2 is on,
-   anyone can dodge every per-IP limit by changing that header.
+   anyone can dodge every per-IP limit by changing that header. Prod has step 2 on.
 
-**Turning on step 2.** Request logs carry the raw `forwarded_for` and `do_connecting_ip`
-headers. Send one request with both forged, e.g.
-`curl -H "X-Forwarded-For: 203.0.113.7" -H "do-connecting-ip: 203.0.113.8" <prod>/health`,
-and read its log line. If `do_connecting_ip` shows your real IP rather than 203.0.113.8,
-the platform overwrites it: set `CLIENT_IP_HEADER=do-connecting-ip`, then remove the two
-raw fields from `LoggingMiddleware`. If it shows the forged value, it is not safe; leave
-it unset.
+**Turning on step 2 on a new platform.** Temporarily log the raw `x-forwarded-for` and the
+candidate header in `LoggingMiddleware`, send one request with both forged (e.g.
+`curl -H "X-Forwarded-For: 203.0.113.7" -H "do-connecting-ip: 203.0.113.8" <host>/health`), and
+read its log line. Trust the header only if it shows your real IP rather than the forged one.
 
-**Result on DigitalOcean prod, 2026-12-18:** a request forged with `X-Forwarded-For: 203.0.113.7` and
+**DigitalOcean prod (verified 2026-12-18, `CLIENT_IP_HEADER=do-connecting-ip` set):** a request forged with `X-Forwarded-For: 203.0.113.7` and
 `do-connecting-ip: 203.0.113.8` arrived with `do-connecting-ip` holding the real caller IP: App
 Platform overwrites it, so `CLIENT_IP_HEADER=do-connecting-ip` is safe there. Through the web app,
 `do-connecting-ip` is the Vercel server's IP, which is why step 1 comes first.
