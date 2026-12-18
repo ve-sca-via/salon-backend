@@ -4,7 +4,8 @@ Handles JWT token verification and role-based access control
 """
 from fastapi import HTTPException, Request, Security, Depends, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError as JWTError
 from datetime import datetime, timedelta
 from typing import Any, Dict, Optional, List
 from pydantic import BaseModel

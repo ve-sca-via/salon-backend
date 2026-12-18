@@ -12,19 +12,61 @@ Usage:
     async def login(...):
         pass
 """
+import hmac
+import ipaddress
+import logging
+
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 from fastapi import Request
 from fastapi.responses import JSONResponse
-import logging
+
+from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-# Initialize limiter
-# Uses client IP address as the key for rate limiting
+WEB_CLIENT_IP_HEADER = "X-Lubist-Client-IP"
+PROXY_KEY_HEADER = "X-Lubist-Proxy-Key"
+
+
+def _valid_ip(value: str | None) -> str | None:
+    try:
+        return str(ipaddress.ip_address((value or "").strip()))
+    except ValueError:
+        return None
+
+
+def client_ip(request: Request) -> str:
+    """
+    The end user's IP address, used as the rate-limit key and in request logs.
+
+    1. The Next web app's server calls us for its browsers, so the connection
+       is Vercel's, shared by unrelated users. It sends the browser's IP in
+       X-Lubist-Client-IP, believed only alongside the shared secret.
+    2. Otherwise the header the platform sets (settings.CLIENT_IP_HEADER),
+       once it has been verified that the platform overwrites it.
+    3. Otherwise X-Forwarded-For as ProxyHeadersMiddleware resolved it. With
+       its trusted_hosts="*" that is the leftmost entry, which the caller
+       controls -- hence 2. (audit F-07).
+    """
+    secret = settings.TRUSTED_PROXY_SECRET
+    if secret:
+        key = request.headers.get(PROXY_KEY_HEADER, "")
+        if key and hmac.compare_digest(key.encode(), secret.encode()):
+            ip = _valid_ip(request.headers.get(WEB_CLIENT_IP_HEADER))
+            if ip:
+                return ip
+    if settings.CLIENT_IP_HEADER:
+        ip = _valid_ip(request.headers.get(settings.CLIENT_IP_HEADER))
+        if ip:
+            return ip
+    return get_remote_address(request)
+
+
+# Initialize limiter, keyed on the end user's IP (see client_ip)
 limiter = Limiter(
-    key_func=get_remote_address,
+    key_func=client_ip,
     default_limits=["100/minute"],  # Global default: 100 requests/minute
     storage_uri="memory://",  # In-memory storage (use Redis in production for distributed systems)
     strategy="fixed-window"  # Fixed time window strategy
@@ -50,7 +92,7 @@ def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) -> JSO
     Returns a JSON response with 429 status code
     """
     logger.warning(
-        f"Rate limit exceeded for {get_remote_address(request)} "
+        f"Rate limit exceeded for {client_ip(request)} "
         f"on {request.method} {request.url.path}: {exc.detail}"
     )
 
