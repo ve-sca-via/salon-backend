@@ -114,18 +114,17 @@ def main() -> None:
     elif args.sample is not None:
         sql = f"SELECT * FROM {table} ORDER BY dt DESC LIMIT {args.sample} FORMAT JSONEachRow"
     elif args.errors:
-        # The app emits JSON per line; Better Stack exposes parsed fields under
-        # the JSON column. Extracting from `raw` works regardless of how the
-        # source is configured to flatten them.
+        # The app's own JSON fields sit under `message_json`; the top level of
+        # `raw` only has the syslog wrapper.
         sql = (
             f"SELECT dt, raw FROM {table} "
-            f"WHERE {since} AND position(raw, '\"level\":\"ERROR\"') > 0 "
+            f"WHERE {since} AND JSONExtractString(raw, 'message_json', 'level') IN ('ERROR', 'CRITICAL') "
             f"ORDER BY dt DESC LIMIT 100 FORMAT JSONEachRow"
         )
     elif args.endpoints:
         sql = (
-            f"SELECT JSONExtractString(raw, 'path') AS path, "
-            f"JSONExtractInt(raw, 'status_code') AS status_code, count() AS hits "
+            f"SELECT JSONExtractString(raw, 'message_json', 'path') AS path, "
+            f"JSONExtractInt(raw, 'message_json', 'status_code') AS status_code, count() AS hits "
             f"FROM {table} WHERE {since} AND status_code >= 400 "
             f"GROUP BY path, status_code ORDER BY hits DESC LIMIT 50 FORMAT JSONEachRow"
         )
