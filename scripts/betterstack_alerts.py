@@ -43,7 +43,18 @@ PAYMENT_LOGGERS = ", ".join(f"'{name}'" for name in (
 ))
 
 # `above`: fires when more than this many matching lines land in `window` seconds.
+# `silent`: fires when no line at all lands in `window` seconds.
 ALERTS = [
+    {
+        # The uptime monitor's /health checks log a line every few minutes, so a
+        # quiet half hour means the logs stopped, and the alerts below are blind.
+        "name": "Lubist: no logs arriving",
+        "where": "1 = 1",
+        "silent": True, "window": 1800, "paused": False,
+        "cause": "No production logs for 30 minutes, so the payment and server error alerts cannot fire. "
+                 "Check that the API is up, then the log forwarding on DigitalOcean. A redeploy restored "
+                 "it on 19 Dec 2026.",
+    },
     {
         "name": "Lubist: payment error",
         "where": f"{LEVEL} IN ('ERROR', 'CRITICAL') AND {LOGGER} IN ({PAYMENT_LOGGERS})",
@@ -113,7 +124,9 @@ def exploration_body(spec: dict) -> dict:
             "query_type": "sql_expression",
             "source_variable": SOURCE,
             "sql_query": (
-                "SELECT {{time}} AS time, count(*) AS value FROM {{source}} "
+                # Distinct, because most lines are stored twice. `raw` holds the
+                # microsecond timestamp, so separate events never look the same.
+                "SELECT {{time}} AS time, uniqExact(raw) AS value FROM {{source}} "
                 "WHERE dt BETWEEN {{start_time}} AND {{end_time}} "
                 f"AND {spec['where']} GROUP BY time"
             ),
@@ -122,11 +135,16 @@ def exploration_body(spec: dict) -> dict:
 
 
 def rule(spec: dict) -> dict:
+    silent = spec.get("silent", False)
     return {
-        "alert_type": "threshold", "operator": "higher_than", "value": spec["above"],
+        "alert_type": "threshold",
+        "operator": "lower_than" if silent else "higher_than",
+        "value": 1 if silent else spec["above"],
         "query_period": spec["window"], "aggregation_interval": spec["window"],
-        "check_period": 60, "confirmation_period": 0, "recovery_period": 600,
-        "on_missing_data": "treat_as_zero",
+        # Better Stack refuses a 30-minute window checked more often than this.
+        "check_period": 300 if silent else 60, "confirmation_period": 0, "recovery_period": 600,
+        # A query with no rows never fires under treat_as_zero, not even "below 1".
+        "on_missing_data": "start_incident" if silent else "treat_as_zero",
     }
 
 
@@ -165,7 +183,8 @@ def main() -> None:
             print(f"{name}: not set up (run with --apply)")
             continue
         info = alert["attributes"]
-        print(f"{name}: {'paused' if info['paused'] else 'active'}, more than {info['value']:g} "
+        print(f"{name}: {'paused' if info['paused'] else 'active'}, "
+              f"{info['operator'].replace('_', ' ')} {info['value']:g} "
               f"in {info['query_period'] // 60} min, email {'on' if info.get('email') else 'off'}")
         if args.replay and exploration:
             report = replay(exploration["id"], spec)

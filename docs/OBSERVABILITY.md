@@ -180,10 +180,12 @@ Note: `recovery_period` and `confirmation_period` only accept
 ## Log alerts
 
 `scripts/betterstack_alerts.py` defines the alerts and creates or updates them in
-place. They are checked every minute and email the Better Stack team.
+place. They email the Better Stack team, and are checked every minute (every 5 minutes for
+missing logs, the most often Better Stack allows for a 30-minute window).
 
 | Alert | Fires when | State |
 |---|---|---|
+| Lubist: no logs arriving | no log line at all for 30 min | active |
 | Lubist: payment error | any ERROR from the payment, webhook or product-order code in 5 min | active |
 | Lubist: server errors | more than 2 failed requests (5xx) in 10 min, phone login excluded | active |
 | Lubist: phone login failing | more than 2 failed phone-login requests in 10 min | **paused** until the MessageCentral subscription is renewed |
@@ -193,6 +195,13 @@ python scripts/betterstack_alerts.py            # show what exists
 python scripts/betterstack_alerts.py --replay   # incidents each would have opened in the last 3 days
 python scripts/betterstack_alerts.py --apply    # push changes made in the script
 ```
+
+The missing-logs alert exists because forwarding from DigitalOcean stopped on 19 Dec 2026
+from 04:58 to 10:16 UTC while the API stayed up, until a deploy restarted the app. The
+cause is unknown. While logs are missing, none of the other alerts can fire.
+
+Most lines are stored twice, although DigitalOcean has one log destination. The alerts
+count distinct lines (`uniqExact(raw)`); do the same in your own queries.
 
 To switch the phone-login alert on, set its `paused` to `False` and run `--apply`.
 
