@@ -49,9 +49,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Read Python version from runtime.txt
+        id: python
+        run: echo "version=$(sed 's/^python-//' runtime.txt | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13.4'
+          python-version: ${{ steps.python.outputs.version }}
           cache: 'pip'
 
       # The suite only needs an HTTP client, the Supabase client, python-jose
