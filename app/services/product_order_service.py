@@ -7,6 +7,7 @@ import datetime
 from app.services.product_service import effective_unit_price, is_b2b_role
 from app.core.database import db_exec
 from app.services.customer_notifications import CustomerNotifications
+from app.core.money import to_paise
 
 logger = logging.getLogger(__name__)
 
@@ -228,7 +229,7 @@ class ProductOrderService:
             # amount is in rupees; amount_paise is the smallest-unit value the
             # Razorpay checkout expects (matches payment_service's cart order).
             rzp_amount = float(total_amount)
-            rzp_amount_paise = int(round(total_amount * 100))
+            rzp_amount_paise = to_paise(total_amount)
 
             if is_dev_mode:
                 # Simulation mode: Use a fake Razorpay order ID

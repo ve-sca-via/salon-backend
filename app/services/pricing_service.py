@@ -18,6 +18,9 @@ were never enforced at checkout — coupon limits and caps now live in one place
 from typing import Dict, Any, List, Optional
 import logging
 
+from decimal import Decimal
+
+from app.core.money import dec, quantize, money
 from app.services.coupon_service import CouponService
 
 logger = logging.getLogger(__name__)
@@ -43,18 +46,22 @@ def effective_service_price(service_details: Dict[str, Any]) -> float:
     return float(service_details.get("price", 0.0))
 
 
-def _discount(base: float, discount_type: str, value: float, cap: Optional[float]) -> float:
-    """Compute a discount on `base`, never exceeding the base, honoring an optional cap."""
+def _discount(base: Any, discount_type: str, value: Any, cap: Any) -> Decimal:
+    """
+    Compute a discount on `base`, never exceeding the base, honoring an optional
+    cap. Exact Decimal math, rounded half-up to the paisa.
+    """
+    base = dec(base)
     if base <= 0:
-        return 0.0
+        return Decimal("0.00")
     if discount_type == "percentage":
-        amount = base * float(value) / 100.0
+        amount = base * dec(value) / 100
     else:  # flat_amount
-        amount = float(value)
+        amount = dec(value)
     amount = min(amount, base)
     if cap is not None:
-        amount = min(amount, float(cap))
-    return round(max(amount, 0.0), 2)
+        amount = min(amount, dec(cap))
+    return quantize(max(amount, Decimal("0")))
 
 
 class PricingService:
@@ -79,22 +86,24 @@ class PricingService:
           convenience_fee_due, total_amount, pay_now, pay_at_salon,
           coupon_id, coupon_code, discount_source, coupon_reason
         """
-        original_service_price = round(
-            sum(li.original_unit_price * li.quantity for li in line_items), 2
+        # All math below is Decimal (exact, half-up to the paisa); the result
+        # dict converts back to floats for the API.
+        original_service_price = quantize(
+            sum((dec(li.original_unit_price) * li.quantity for li in line_items), Decimal("0"))
         )
-        subtotal_service_price = round(
-            sum(li.effective_unit_price * li.quantity for li in line_items), 2
+        subtotal_service_price = quantize(
+            sum((dec(li.effective_unit_price) * li.quantity for li in line_items), Decimal("0"))
         )
-        sale_discount = round(max(original_service_price - subtotal_service_price, 0.0), 2)
+        sale_discount = quantize(max(original_service_price - subtotal_service_price, Decimal("0")))
 
-        convenience_fee_base = round(
-            original_service_price * float(convenience_fee_percentage) / 100.0, 2
+        convenience_fee_base = quantize(
+            original_service_price * dec(convenience_fee_percentage) / 100
         )
 
         # Defaults: no coupon applied
         service_total_due = subtotal_service_price
-        discount_amount = 0.0
-        convenience_fee_discount = 0.0
+        discount_amount = Decimal("0.00")
+        convenience_fee_discount = Decimal("0.00")
         convenience_fee_due = convenience_fee_base
         coupon_id: Optional[str] = None
         applied_code: Optional[str] = None
@@ -103,14 +112,14 @@ class PricingService:
         # Gross coupon discount: the full value of the coupon, independent of any
         # salon sale. Used for settlement/reporting (coupon_redemptions.gross_discount);
         # `discount_amount` stays the net delta recorded against the booking.
-        coupon_gross_discount = 0.0
+        coupon_gross_discount = Decimal("0.00")
 
         if coupon_code:
             coupon, reason = await self.coupon_service.get_valid_coupon(
                 code=coupon_code,
                 salon_id=salon_id,
                 customer_id=customer_id,
-                service_subtotal=subtotal_service_price,
+                service_subtotal=float(subtotal_service_price),
             )
             if not coupon:
                 coupon_reason = reason
@@ -123,8 +132,8 @@ class PricingService:
                     coupon.get("max_discount_cap"),
                 )
                 if coupon_discount > sale_discount:
-                    service_total_due = round(original_service_price - coupon_discount, 2)
-                    discount_amount = round(subtotal_service_price - service_total_due, 2)
+                    service_total_due = quantize(original_service_price - coupon_discount)
+                    discount_amount = quantize(subtotal_service_price - service_total_due)
                     discount_source = "coupon"
                     coupon_id = coupon["id"]
                     applied_code = coupon["code"]
@@ -140,27 +149,27 @@ class PricingService:
                 )
                 if fee_discount > 0:
                     convenience_fee_discount = fee_discount
-                    convenience_fee_due = round(convenience_fee_base - fee_discount, 2)
+                    convenience_fee_due = quantize(convenience_fee_base - fee_discount)
                     coupon_id = coupon["id"]
                     applied_code = coupon["code"]
                     coupon_gross_discount = fee_discount
 
-        total_amount = round(service_total_due + convenience_fee_due, 2)
+        total_amount = quantize(service_total_due + convenience_fee_due)
 
         return {
-            "original_service_price": original_service_price,
-            "subtotal_service_price": subtotal_service_price,
-            "discount_amount": discount_amount,
-            "service_total_due": service_total_due,
-            "convenience_fee_base": convenience_fee_base,
-            "convenience_fee_discount": convenience_fee_discount,
-            "convenience_fee_due": convenience_fee_due,
-            "total_amount": total_amount,
-            "pay_now": convenience_fee_due,
-            "pay_at_salon": service_total_due,
+            "original_service_price": money(original_service_price),
+            "subtotal_service_price": money(subtotal_service_price),
+            "discount_amount": money(discount_amount),
+            "service_total_due": money(service_total_due),
+            "convenience_fee_base": money(convenience_fee_base),
+            "convenience_fee_discount": money(convenience_fee_discount),
+            "convenience_fee_due": money(convenience_fee_due),
+            "total_amount": money(total_amount),
+            "pay_now": money(convenience_fee_due),
+            "pay_at_salon": money(service_total_due),
             "coupon_id": coupon_id,
             "coupon_code": applied_code,
-            "coupon_gross_discount": round(coupon_gross_discount, 2),
+            "coupon_gross_discount": money(coupon_gross_discount),
             "discount_source": discount_source,
             "coupon_reason": coupon_reason,
         }
@@ -180,8 +189,8 @@ class PricingService:
         Keys: subtotal, discount_amount, total_amount, coupon_id, coupon_code,
         coupon_reason.
         """
-        subtotal = round(float(subtotal), 2)
-        discount_amount = 0.0
+        subtotal = quantize(subtotal)
+        discount_amount = Decimal("0.00")
         coupon_id: Optional[str] = None
         applied_code: Optional[str] = None
         coupon_reason: Optional[str] = None
@@ -190,7 +199,7 @@ class PricingService:
             coupon, reason = await self.coupon_service.get_valid_product_coupon(
                 code=coupon_code,
                 customer_id=customer_id,
-                order_subtotal=subtotal,
+                order_subtotal=float(subtotal),
             )
             if not coupon:
                 coupon_reason = reason
@@ -204,12 +213,12 @@ class PricingService:
                 coupon_id = coupon["id"]
                 applied_code = coupon["code"]
 
-        total_amount = round(subtotal - discount_amount, 2)
+        total_amount = quantize(subtotal - discount_amount)
 
         return {
-            "subtotal": subtotal,
-            "discount_amount": discount_amount,
-            "total_amount": total_amount,
+            "subtotal": money(subtotal),
+            "discount_amount": money(discount_amount),
+            "total_amount": money(total_amount),
             "coupon_id": coupon_id,
             "coupon_code": applied_code,
             "coupon_reason": coupon_reason,
