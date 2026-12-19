@@ -123,7 +123,7 @@ class RateLimits:
     # Sensitive operations
     PAYMENT_CREATE = "10/minute"      # Max 10 payment creations per minute
     BOOKING_CREATE = "20/minute"      # Max 20 bookings per minute
-    FILE_UPLOAD = "10/minute"         # Max 10 file uploads per minute
+    FILE_UPLOAD = "30/minute"         # Per IP, per upload route: room for a gallery batch, stops floods
     COUPON_VALIDATE = "15/minute"     # Prevent coupon-code enumeration / brute force
     
     # Read operations (more lenient)

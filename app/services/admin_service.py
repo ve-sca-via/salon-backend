@@ -135,6 +135,10 @@ class AdminService:
         Sources:
         - 'payments' table: booking convenience fees (status = 'success')
         - 'vendor_registration_payments' table: registration fees (status = 'success')
+        - 'product_orders' table: product sales (payment_status = 'completed';
+          a refunded order is 'refunded' and drops out) (audit F-14)
+
+        A cancelled booking's fee still counts: no refund is issued for it yet.
         
         Returns:
             Dict with 'total' and 'this_month' revenue amounts
@@ -187,6 +191,21 @@ class AdminService:
 
         except Exception as reg_error:
             logger.error(f"Failed to calculate registration payments revenue: {str(reg_error)}")
+
+        try:
+            # 3. Product sales (Lubist sells products itself)
+            orders_response = self.db.table("product_orders").select(
+                "total_amount, created_at"
+            ).eq("payment_status", "completed").execute()
+
+            if orders_response.data:
+                _add_payments(
+                    {"amount": o.get("total_amount") or 0, "created_at": o.get("created_at")}
+                    for o in orders_response.data
+                )
+
+        except Exception as order_error:
+            logger.error(f"Failed to calculate product sales revenue: {str(order_error)}")
         
         logger.info(f"Revenue calculated: total={total_revenue}, this_month={this_month_revenue}")
         return {

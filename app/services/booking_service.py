@@ -314,12 +314,24 @@ class BookingService:
             # IDEMPOTENCY CHECK: Check if payment already used for a booking
             if booking.razorpay_payment_id and not idempotency_checked:
                 existing_booking = await db_exec(self.db.table("bookings").select(
-                    "id, booking_number, status, booking_date, time_slots, total_amount, salon_id, salons(business_name)"
+                    "id, booking_number, status, booking_date, time_slots, total_amount, salon_id, customer_id, salons(business_name)"
                 ).eq("razorpay_payment_id", booking.razorpay_payment_id))
 
                 if existing_booking.data:
+                    existing = existing_booking.data[0]
+                    # Only the booking's own customer gets it back (audit F-20):
+                    # a payment id is not a secret, so without this anyone
+                    # holding one could read someone else's booking summary.
+                    if str(existing.get("customer_id")) != str(current_user_id):
+                        logger.warning(
+                            f"Payment {booking.razorpay_payment_id} belongs to another customer's booking; refusing."
+                        )
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail="This payment is already linked to another booking.",
+                        )
                     logger.warning(f"Payment {booking.razorpay_payment_id} already used for booking. Returning existing booking (idempotent).")
-                    return existing_booking.data[0]
+                    return existing
 
             # Validate services array
             if not booking.services or len(booking.services) == 0:

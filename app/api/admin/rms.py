@@ -9,7 +9,7 @@ from app.core.validators import UUIDPath
 from app.core.database import get_db_client
 from supabase import Client
 from app.schemas import RMProfileResponse
-from app.schemas.request.rm import RMProfileUpdate
+from app.schemas.request.rm import RMProfileUpdate, RMSalonReassign
 from app.services.rm_service import RMService
 import logging
 
@@ -86,3 +86,30 @@ async def update_rm_profile(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to update RM profile",
         )
+
+
+@router.post("/{rm_id}/reassign-salons", operation_id="admin_reassign_rm_salons")
+async def reassign_rm_salons(
+    rm_id: UUIDPath,
+    body: RMSalonReassign,
+    current_user: TokenData = Depends(require_admin),
+    rm_service: RMService = Depends(get_rm_service)
+):
+    """
+    Move all salons assigned to this RM to another active RM (audit F-24).
+
+    For an RM who has left: their salons would otherwise have nobody. The RM's
+    own requests, counters and points are not moved.
+    """
+    try:
+        moved = await rm_service.reassign_salons(rm_id, str(body.to_rm_id))
+    except ValueError as e:
+        msg = str(e)
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND if "not found" in msg.lower()
+            else status.HTTP_400_BAD_REQUEST,
+            detail=msg,
+        )
+    logger.info(f"Admin {current_user.user_id} moved {moved} salon(s) from RM {rm_id} to {body.to_rm_id}")
+    return {"success": True, "salons_moved": moved}
+

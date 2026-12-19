@@ -90,7 +90,9 @@ class NotificationService:
         if status:
             query = query.eq("status", status)
         response = await db_exec(
-            query.order("created_at", desc=True).range(start, start + page_size - 1)
+            # postgrest-py 0.13 sends Range: start-(end-1), so `end` is exclusive here;
+            # `start + page_size - 1` returned one campaign short per page.
+            query.order("created_at", desc=True).range(start, start + page_size)
         )
         return response.data or [], response.count or 0
 

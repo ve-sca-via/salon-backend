@@ -20,7 +20,7 @@ jobs:
   # No Docker / Supabase needed, runs in seconds.
   # ---------------------------------------------------------------------------
   smoke-build:
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest (26.04) has no prebuilt Python 3.13.4
+    runs-on: ubuntu-24.04  # pinned: the Python in runtime.txt needs a prebuilt for this image
     
     steps:
       # 1. Checkout the code. Full history: the API breaking-change check reads
@@ -30,13 +30,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      # 2. Set up Python 3.13.4
-      # NOTE: runtime.txt pins python-3.11.9 — these two disagree. Align them
-      # with whatever the DigitalOcean production runtime actually uses.
-      - name: Set up Python 3.13.4
+      # 2. Set up Python. DigitalOcean (production) and Railway (staging) both
+      # build from runtime.txt, so CI reads the same file and cannot drift.
+      - name: Read Python version from runtime.txt
+        id: python
+        run: echo "version=$(sed 's/^python-//' runtime.txt | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.13.4'
+          python-version: ${{ steps.python.outputs.version }}
           cache: 'pip'  # Cache pip dependencies for faster builds
 
       # 3. Install system dependencies (python-magic requires libmagic C library)
@@ -92,15 +95,19 @@ jobs:
   #     fails `supabase start`/`db reset` or the flows, turning the PR red.
   # ---------------------------------------------------------------------------
   integration:
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest (26.04) has no prebuilt Python 3.13.4
+    runs-on: ubuntu-24.04  # pinned: the Python in runtime.txt needs a prebuilt for this image
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.13.4
+      - name: Read Python version from runtime.txt
+        id: python
+        run: echo "version=$(sed 's/^python-//' runtime.txt | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.13.4'
+          python-version: ${{ steps.python.outputs.version }}
           cache: 'pip'
 
       - name: Install system dependencies

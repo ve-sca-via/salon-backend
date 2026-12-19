@@ -7,10 +7,11 @@ Handles Razorpay payment routing:
 
 All business logic in PaymentService (service layer pattern)
 """
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 
 from app.core.auth import get_current_user_id, TokenData, get_current_user
 from app.core.database import get_db_client
+from app.core.rate_limit import limiter, RateLimits
 from supabase import Client
 from app.services.payment_service import PaymentService
 from app.schemas import (
@@ -32,7 +33,9 @@ def get_payment_service(db: Client = Depends(get_db_client)) -> PaymentService:
 # =====================================================
 
 @router.post("/cart/create-order", response_model=RazorpayOrderResponse)
+@limiter.limit(RateLimits.PAYMENT_CREATE)
 async def create_cart_payment_order(
+    request: Request,
     body: Optional[CartOrderCreate] = None,
     current_user: TokenData = Depends(get_current_user),
     payment_service: PaymentService = Depends(get_payment_service)
@@ -71,7 +74,9 @@ async def create_cart_payment_order(
 # =====================================================
 
 @router.post("/registration/create-order", response_model=RazorpayOrderResponse)
+@limiter.limit(RateLimits.PAYMENT_CREATE)
 async def create_vendor_registration_order(
+    request: Request,
     vendor_request_id: str,
     user_id: str = Depends(get_current_user_id),
     payment_service: PaymentService = Depends(get_payment_service)

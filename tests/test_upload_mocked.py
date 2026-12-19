@@ -224,6 +224,23 @@ def test_product_image_invalid_type(mock_upload):
     assert r.status_code == 400, r.text  # PDF not allowed for product images
 
 
+def test_upload_route_is_rate_limited(mock_upload):
+    """Audit F-18: upload routes carry the FILE_UPLOAD limit (30/min per IP)."""
+    from app.core.rate_limit import limiter
+    limiter.reset()
+    limiter.enabled = True
+    try:
+        codes = [
+            mock_upload.client.post(f"{API}/upload/cloudinary-product-image", files=_img()).status_code
+            for _ in range(31)
+        ]
+    finally:
+        limiter.enabled = False
+        limiter.reset()
+    assert codes[:30] == [200] * 30
+    assert codes[30] == 429
+
+
 def test_product_image_cloudinary_failure_returns_500(mock_upload):
     mock_upload.cloudinary_should_fail = True
     r = mock_upload.client.post(f"{API}/upload/cloudinary-product-image", files=_img())

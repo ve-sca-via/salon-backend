@@ -718,9 +718,11 @@ class VendorService:
             bookings_response = self.db.table("bookings").select("id, total_amount", count="exact").eq("salon_id", salon_id).execute()
             pending_response = self.db.table("bookings").select("id", count="exact").eq("salon_id", salon_id).eq("status", "pending").execute()
             
-            # Calculate total revenue from completed bookings
-            completed_bookings = self.db.table("bookings").select("total_amount").eq("salon_id", salon_id).eq("status", "completed").execute()
-            total_revenue = sum([b.get("total_amount", 0) for b in completed_bookings.data]) if completed_bookings.data else 0
+            # Revenue = what the salon collects for completed bookings: the
+            # service price after coupons. total_amount also carries Lubist's
+            # convenience fee, which the salon never receives (audit F-14).
+            completed_bookings = self.db.table("bookings").select("service_price").eq("salon_id", salon_id).eq("status", "completed").execute()
+            total_revenue = sum(float(b.get("service_price") or 0) for b in completed_bookings.data) if completed_bookings.data else 0
             
             return {
                 "total_bookings": bookings_response.count if bookings_response else 0,

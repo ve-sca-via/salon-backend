@@ -1014,3 +1014,47 @@ def test_submission_keeps_the_owner_phone_as_ten_digits(rm):
     r = rm.client.post(f"{RM}/vendor-requests", json=_vr_payload(owner_phone="+91 98765 43210"))
     assert r.status_code == 200, r.text
     assert rm.db.table("vendor_join_requests").rows[0]["owner_phone"] == "9876543210"
+
+
+# =====================================================================
+# POST /admin/rms/{id}/reassign-salons  (audit F-24)
+# =====================================================================
+def test_admin_reassign_salons_moves_only_that_rms_salons(rm):
+    leaver = rm.seed_rm(is_active=False)
+    taker = rm.seed_rm(is_active=True)
+    bystander = rm.seed_rm(is_active=True)
+    rm.seed_salon(leaver, is_active=True)
+    rm.seed_salon(leaver, is_active=False)
+    rm.seed_salon(bystander, is_active=True)
+    rm.login_admin()
+
+    r = rm.client.post(f"{ADMIN_RMS}/{leaver}/reassign-salons", json={"to_rm_id": taker})
+    assert r.status_code == 200, r.text
+    assert r.json()["salons_moved"] == 2
+    owners = sorted(s["assigned_rm"] for s in rm.db.table("salons").rows)
+    assert owners == sorted([taker, taker, bystander])
+
+
+def test_admin_reassign_salons_refuses_a_deactivated_target(rm):
+    leaver = rm.seed_rm(is_active=False)
+    other_leaver = rm.seed_rm(is_active=False)
+    rm.seed_salon(leaver, is_active=True)
+    rm.login_admin()
+
+    r = rm.client.post(f"{ADMIN_RMS}/{leaver}/reassign-salons", json={"to_rm_id": other_leaver})
+    assert r.status_code == 400, r.text
+    assert rm.db.table("salons").rows[0]["assigned_rm"] == leaver
+
+
+def test_admin_reassign_salons_to_same_rm_is_400(rm):
+    rm_id = rm.seed_rm()
+    rm.login_admin()
+    r = rm.client.post(f"{ADMIN_RMS}/{rm_id}/reassign-salons", json={"to_rm_id": rm_id})
+    assert r.status_code == 400, r.text
+
+
+def test_admin_reassign_salons_requires_admin(rm):
+    rm_id = rm.seed_rm()
+    other = rm.seed_rm()
+    r = rm.client.post(f"{ADMIN_RMS}/{rm_id}/reassign-salons", json={"to_rm_id": other})
+    assert r.status_code in (401, 403), r.text

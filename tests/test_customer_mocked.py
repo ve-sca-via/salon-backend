@@ -1014,6 +1014,24 @@ def test_checkout_is_idempotent_even_with_an_empty_cart(cs, monkeypatch):
     assert len(cs.db.table("bookings").rows) == 1
 
 
+def test_checkout_does_not_return_another_customers_booking(cs, monkeypatch):
+    """Audit F-20: replaying someone else's payment id gets a 409, not their booking."""
+    salon, service = _seed_checkout_state(cs)
+    _install_fake_razorpay(cs, monkeypatch, service)
+    _stub_booking_emails(monkeypatch)
+    cs.add("bookings", customer_id="someone-else", salon_id=salon["id"],
+           booking_number="BK-THEIRS", razorpay_payment_id="pay_CART1",
+           status="confirmed", booking_date=BOOKING_DATE,
+           time_slots=["10:00 AM"], total_amount=1060.0,
+           service_price=1000.0, convenience_fee=60.0)
+    cs.login()
+
+    r = cs.client.post(f"{CUST}/cart/checkout", json=_checkout_payload())
+    assert r.status_code == 409, r.text
+    assert "BK-THEIRS" not in r.text
+    assert len(cs.db.table("bookings").rows) == 1
+
+
 # =====================================================================
 # WEBHOOK RECOVERY — a booking completed with no browser involved
 #

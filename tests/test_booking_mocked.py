@@ -453,6 +453,26 @@ def test_create_booking_idempotent_on_payment_id(bk):
     assert len(bk.db.table("bookings").rows) == 1
 
 
+def test_create_booking_refuses_another_customers_payment_id(bk):
+    """Audit F-20: a payment id used by someone else's booking never returns it."""
+    from fastapi import HTTPException
+    owner = bk.seed_profile()
+    other = bk.seed_profile()
+    salon = bk.seed_salon()
+    service = bk.seed_service(salon["id"])
+    bk.seed_fee_config("6")
+    bk.seed_booking(customer_id=owner["id"], salon_id=salon["id"],
+                    razorpay_payment_id="pay_OWNED")
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(bk.service().create_booking(
+            _make_booking_create(salon["id"], service["id"], razorpay_payment_id="pay_OWNED"),
+            current_user_id=other["id"],
+        ))
+    assert exc.value.status_code == 409
+    assert len(bk.db.table("bookings").rows) == 1
+
+
 # =====================================================================
 # create_booking — round trips removed in Phase 1 of the payment audit
 #
