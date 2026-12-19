@@ -4,12 +4,15 @@ Low-level gateway client. Handles:
 - Razorpay order creation
 - Payment signature verification
 """
+import time
+
 import razorpay
 from typing import Dict, Any, Optional
 from fastapi import HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 from app.core.config import settings
 import logging
+from app.core.money import to_paise
 
 logger = logging.getLogger(__name__)
 
@@ -109,12 +112,12 @@ class RazorpayService:
         
         try:
             # Convert amount to paise (Razorpay expects smallest currency unit)
-            amount_paise = int(amount * 100)
+            amount_paise = to_paise(amount)
             
             order_data = {
                 "amount": amount_paise,
                 "currency": currency,
-                "receipt": receipt or f"order_{int(razorpay.utils.now())}",
+                "receipt": receipt or f"order_{int(time.time())}",
                 "notes": notes or {}
             }
             

@@ -36,6 +36,7 @@ from app.core.database import db_exec
 from fastapi import BackgroundTasks
 
 from app.services.config_service import ConfigService
+from app.core.money import to_paise
 
 logger = logging.getLogger(__name__)
 
@@ -303,7 +304,7 @@ class RazorpayWebhookService:
         """
         try:
             captured_paise = int(payment.get("amount"))
-            pinned_paise = int(round(float(intent_amount) * 100))
+            pinned_paise = to_paise(float(intent_amount))
         except (TypeError, ValueError):
             logger.warning(
                 f"Razorpay webhook: could not compare amounts for payment {payment_id} "

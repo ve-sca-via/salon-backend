@@ -53,15 +53,17 @@ Platform overwrites it, so `CLIENT_IP_HEADER=do-connecting-ip` is safe there. Th
 | Login (email + phone) | 5 / minute | `RateLimits.AUTH_LOGIN` |
 | Signup | 3 / minute | `RateLimits.AUTH_SIGNUP` |
 | Token refresh | 10 / minute | `RateLimits.AUTH_REFRESH` |
-| Password reset (request + confirm) | 3 / hour | `RateLimits.AUTH_PASSWORD_RESET` |
+| Password reset request, resend verification | 3 / hour | `RateLimits.AUTH_PASSWORD_RESET` |
 | Delete own account | 5 / hour | `RateLimits.AUTH_ACCOUNT_DELETE` |
 | OTP **send** routes | 3 per 5 minutes | literal in `app/api/auth.py` |
 | OTP **verify** routes | 5 per 5 minutes | literal in `app/api/auth.py` |
-| Booking create | 20 / minute | `RateLimits.BOOKING_CREATE` |
+| Payment-order create (cart, registration fee, product order) | 10 / minute | `RateLimits.PAYMENT_CREATE` |
+| File uploads (each `/upload/*` POST route) | 30 / minute | `RateLimits.FILE_UPLOAD` |
 | Coupon validate | 15 / minute | `RateLimits.COUPON_VALIDATE` (stops code enumeration) |
 
-Other `RateLimits` constants (`FILE_UPLOAD`, `PAYMENT_CREATE`, `READ_*`, `PUBLIC_API`)
-exist but are **not applied to any route** — tracked in [TECH_DEBT.md](TECH_DEBT.md).
+Other `RateLimits` constants (`BOOKING_CREATE`, `READ_*`, `PUBLIC_API`) exist but are
+**not applied to any route** — tracked in [TECH_DEBT.md](TECH_DEBT.md). Booking checkout
+needs a verified payment, so the payment-order limit already caps it.
 
 Upstream throttles: Nominatim geocoding is held to 1 req/s in
 `app/services/geocoding.py`; MessageCentral's own 429s are passed through.

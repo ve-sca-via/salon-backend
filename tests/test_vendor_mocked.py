@@ -803,8 +803,9 @@ def test_analytics_happy(vd):
     vd.seed_config()
     s = vd.seed_salon()
     vd.seed_service(s["id"], is_active=True)
-    vd.seed_booking(s["id"], status="completed", total_amount=500.0)
-    vd.seed_booking(s["id"], status="pending", total_amount=300.0)
+    # total_amount = service_price + Lubist's fee; the salon earns only the former (F-14).
+    vd.seed_booking(s["id"], status="completed", service_price=500.0, convenience_fee=30.0, total_amount=530.0)
+    vd.seed_booking(s["id"], status="pending", service_price=300.0, convenience_fee=18.0, total_amount=318.0)
 
     r = vd.client.get(f"{VENDORS}/analytics")
     assert r.status_code == 200, r.text

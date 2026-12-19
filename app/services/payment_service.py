@@ -26,6 +26,7 @@ from app.services.payment_intent_service import PaymentIntentService
 from app.services.pricing_service import PricingService, LineItem
 from app.services.email import email_service
 from app.services.rm_notifications import RMNotifications
+from app.core.money import to_paise
 
 logger = logging.getLogger(__name__)
 
@@ -335,7 +336,7 @@ class PaymentService:
             return {
                 "order_id": order["order_id"],
                 "amount": total_payment,
-                "amount_paise": int(round(total_payment * 100)),
+                "amount_paise": to_paise(total_payment),
                 "currency": "INR",
                 "key_id": self._razorpay_key_id,
                 "breakdown": {
@@ -480,7 +481,7 @@ class PaymentService:
             return {
                 "order_id": order["order_id"],
                 "amount": registration_fee,
-                "amount_paise": int(registration_fee * 100),
+                "amount_paise": to_paise(registration_fee),
                 "currency": "INR",
                 "key_id": self._razorpay_key_id
             }

@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from typing import Dict, Any, List, Optional
 from pydantic import BaseModel, Field, field_validator
 from app.core.auth import get_current_user, TokenData
 from app.core.validators import UUIDPath
 from app.core.database import get_db_client
+from app.core.rate_limit import limiter, RateLimits
 from app.services.product_order_service import ProductOrderService
 from app.schemas.response.coupon import ProductCouponValidationResult, AvailableCouponResponse
 from supabase import Client
@@ -50,22 +51,24 @@ def get_product_order_service(db: Client = Depends(get_db_client)) -> ProductOrd
     return ProductOrderService(db_client=db)
 
 @router.post("/create")
+@limiter.limit(RateLimits.PAYMENT_CREATE)
 async def create_order(
-    request: CreateOrderRequest,
+    request: Request,
+    body: CreateOrderRequest,
     current_user: TokenData = Depends(get_current_user),
     product_order_service: ProductOrderService = Depends(get_product_order_service)
 ):
     """Create a new product order and get Razorpay order details"""
     order_data = {
-        "shipping_address": request.shipping_address
+        "shipping_address": body.shipping_address
     }
-    items_data = [item.model_dump() for item in request.items]
+    items_data = [item.model_dump() for item in body.items]
 
     return await product_order_service.create_order(
         user_id=current_user.user_id,
         order_data=order_data,
         items=items_data,
-        coupon_code=request.coupon_code
+        coupon_code=body.coupon_code
     )
 
 @router.post("/validate-coupon", response_model=ProductCouponValidationResult)

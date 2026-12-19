@@ -797,12 +797,23 @@ class CustomerService:
             # successful payment (audit C-3's webhook racing C-2's retry).
             if checkout_data.get("razorpay_payment_id"):
                 existing_booking = await db_exec(self.db.table("bookings").select(
-                    "id, booking_number, status, booking_date, time_slots, total_amount, salon_id, salons(business_name)"
+                    "id, booking_number, status, booking_date, time_slots, total_amount, salon_id, customer_id, salons(business_name)"
                 ).eq("razorpay_payment_id", checkout_data["razorpay_payment_id"]))
 
                 if existing_booking.data:
-                    logger.warning(f"Payment {checkout_data['razorpay_payment_id']} already used for booking. Returning existing booking (idempotent).")
                     existing = existing_booking.data[0]
+                    # Only the booking's own customer gets it back (audit F-20):
+                    # a payment id is not a secret, so without this anyone
+                    # holding one could read someone else's booking summary.
+                    if str(existing.get("customer_id")) != str(customer_id):
+                        logger.warning(
+                            f"Payment {checkout_data['razorpay_payment_id']} belongs to another customer's booking; refusing."
+                        )
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail="This payment is already linked to another booking.",
+                        )
+                    logger.warning(f"Payment {checkout_data['razorpay_payment_id']} already used for booking. Returning existing booking (idempotent).")
                     return {
                         "success": True,
                         "message": "Booking already created with this payment",

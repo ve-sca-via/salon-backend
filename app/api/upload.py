@@ -4,10 +4,11 @@ Provides secure, authenticated file upload endpoints
 """
 import os
 import logging
-from fastapi import APIRouter, File, UploadFile, HTTPException, Depends, status, Query
+from fastapi import APIRouter, File, UploadFile, HTTPException, Depends, status, Query, Request
 
 from app.core.auth import get_current_user, TokenData, RequireFeature
 from app.core.config import settings
+from app.core.rate_limit import limiter, RateLimits
 from app.core.database import get_storage_client
 from app.services.cloudinary_service import CloudinaryService
 from app.schemas import ImageUploadResponse
@@ -51,7 +52,9 @@ def validate_image(file: UploadFile) -> None:
 
 
 @router.post("/salon-image", response_model=ImageUploadResponse, operation_id="upload_salon_image_upload")
+@limiter.limit(RateLimits.FILE_UPLOAD)
 async def upload_salon_image(
+    request: Request,
     file: UploadFile = File(...),
     folder: str = "covers",  # covers, logos, gallery
     current_user: TokenData = Depends(get_current_user)
@@ -117,7 +120,9 @@ async def upload_salon_image(
 
 
 @router.post("/cloudinary-product-image", response_model=ImageUploadResponse)
+@limiter.limit(RateLimits.FILE_UPLOAD)
 async def upload_cloudinary_product_image(
+    request: Request,
     file: UploadFile = File(...),
     current_user: TokenData = Depends(get_current_user)
 ):
@@ -169,7 +174,9 @@ async def upload_cloudinary_product_image(
 
 
 @router.post("/cloudinary-banner-image", response_model=ImageUploadResponse)
+@limiter.limit(RateLimits.FILE_UPLOAD)
 async def upload_cloudinary_banner_image(
+    request: Request,
     file: UploadFile = File(...),
     current_user: TokenData = Depends(get_current_user)
 ):
@@ -225,7 +232,9 @@ async def upload_cloudinary_banner_image(
 
 
 @router.post("/cloudinary-blog-image", response_model=ImageUploadResponse)
+@limiter.limit(RateLimits.FILE_UPLOAD)
 async def upload_cloudinary_blog_image(
+    request: Request,
     file: UploadFile = File(...),
     current_user: TokenData = Depends(RequireFeature("blog"))
 ):
@@ -284,7 +293,9 @@ async def upload_cloudinary_blog_image(
 
 
 @router.post("/cloudinary-notification-image", response_model=ImageUploadResponse)
+@limiter.limit(RateLimits.FILE_UPLOAD)
 async def upload_cloudinary_notification_image(
+    request: Request,
     file: UploadFile = File(...),
     current_user: TokenData = Depends(RequireFeature("push_notifications"))
 ):
@@ -320,7 +331,9 @@ async def upload_cloudinary_notification_image(
 
 
 @router.post("/agreement-document", response_model=ImageUploadResponse)
+@limiter.limit(RateLimits.FILE_UPLOAD)
 async def upload_agreement_document(
+    request: Request,
     file: UploadFile = File(...),
     current_user: TokenData = Depends(get_current_user)
 ):

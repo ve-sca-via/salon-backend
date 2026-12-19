@@ -317,6 +317,36 @@ class RMService:
         
         return response.data or []
     
+    async def reassign_salons(self, from_rm_id: str, to_rm_id: str) -> int:
+        """
+        Move every salon assigned to one RM over to another (audit F-24), e.g.
+        when the first RM leaves. Only `salons.assigned_rm` moves: the RM's
+        vendor requests, counters and score history stay with them, because
+        they record who did that work.
+
+        Raises:
+            ValueError: same RM twice, or the target is not an active RM
+                (message names which).
+
+        Returns:
+            Number of salons moved.
+        """
+        if str(from_rm_id) == str(to_rm_id):
+            raise ValueError("Choose a different RM to move the salons to")
+
+        target = self.db.table("rm_profiles").select("id, is_active").eq("id", to_rm_id).execute()
+        if not target.data:
+            raise ValueError("Target RM not found")
+        if not target.data[0].get("is_active"):
+            raise ValueError("Target RM is deactivated; choose an active RM")
+
+        moved = self.db.table("salons").update(
+            {"assigned_rm": to_rm_id}
+        ).eq("assigned_rm", from_rm_id).execute()
+        count = len(moved.data or [])
+        logger.info(f"Reassigned {count} salon(s) from RM {from_rm_id} to RM {to_rm_id}")
+        return count
+
     async def update_rm_profile(
         self,
         rm_id: str,
