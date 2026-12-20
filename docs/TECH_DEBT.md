@@ -3,7 +3,7 @@ title: Backend tech debt & open loose ends
 area: backend
 type: tracker
 status: current
-updated: 2026-12-18
+updated: 2026-12-20
 read_when: Looking for something small to clean up, or before starting an audit — so you don't re-discover what is already known.
 related:
   - backend/docs/COUPONS.md
@@ -36,7 +36,7 @@ Feature work and product decisions live in their own docs (linked); this is only
 | Unused `GeocodeRequest` / `GeocodeResponse` schema classes | `app/schemas/` | Low value; forward-geocode may come back |
 | Two cart subsystems: `/customers/cart` (services) and `/customers/product-cart` (products) | `app/api/customers.py` | Intentional — different checkout flows. Don't merge without a reason |
 | Coupon gaps: RLS off on coupon tables, GST-on-discounted-fee unconfirmed, float money math, three missing race/TOCTOU tests | [COUPONS.md](COUPONS.md) → *Still open* | Need product answers / hard to test against live stack |
-| Better Stack has no alert on error-rate spikes (only the `/health` uptime monitor) | [OBSERVABILITY.md](OBSERVABILITY.md) | Not set up |
+| Production has no automatic backups (F-13): Supabase lists none and point-in-time recovery is off. A manual daily copy runs from the developer's computer; the private buckets (agreements, career documents) are not in it, and no restore has been rehearsed | [BACKUP_AND_RESTORE.md](BACKUP_AND_RESTORE.md) | Needs a paid Supabase plan, then a rehearsed restore |
 | `GET /vendors/bookings` pages with `.range(offset, offset + limit)` — Supabase ranges are inclusive, so each page returns **limit + 1** rows. The Partner app advances by rows received, so nothing breaks; any client that steps `offset += limit` gets a duplicate per page | `VendorService.get_salon_bookings` (`app/services/vendor_service.py`) | Found 2026-11-12; fix is `offset + limit - 1` plus a client re-check |
 | `cancellation_window_hours` and `max_booking_advance_days` are admin-editable and returned by the public salon config, but **no booking or cancel path enforces them** (F-05) | `app/api/salons.py`, `BookingService` | Enforce or remove — needs a product answer |
 | Vendor analytics `total_revenue` sums `total_amount` of completed bookings, which includes the convenience fee the platform keeps; admin revenue excludes product sales and still counts fees of cancelled bookings (F-14) | `VendorService.get_analytics`, `AdminService._calculate_revenue` | Needs agreed revenue definitions per stream |
@@ -55,7 +55,7 @@ Feature work and product decisions live in their own docs (linked); this is only
 
 **Related:** [Coupons & discounts](COUPONS.md) · [Payment flow audit & open payment incident](PAYMENT_FLOW_AUDIT.md) · [Observability (Better Stack logs & uptime)](OBSERVABILITY.md) · [Rate limiting](rate-limiting-guide.md) · [Lubist Web — open work](../../salon_management_next/docs/BACKLOG.md)
 
-**Referenced by:** [Lubist docs hub](DOCS_HUB.md) · [Incident: admin "User not allowed" creating users](incidents/2026-09-21_admin_user_not_allowed.md)
+**Referenced by:** [Backup and restore (production)](BACKUP_AND_RESTORE.md) · [Lubist docs hub](DOCS_HUB.md) · [Incident: admin "User not allowed" creating users](incidents/2026-09-21_admin_user_not_allowed.md)
 
 [↑ All docs](DOCS_HUB.md)
 
