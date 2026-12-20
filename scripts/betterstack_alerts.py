@@ -88,10 +88,11 @@ ALERTS = [
         # "Failed to send" is logged once the retries are used up, so a send that
         # works on the second try stays quiet.
         "name": "Lubist: email not sent",
-        "where": f"{IS_ERROR} AND {LOGGER} = 'app.services.email' AND {MESSAGE} LIKE 'Failed to send%'",
+        "where": f"{IS_ERROR} AND (({LOGGER} = 'app.services.email' AND {MESSAGE} LIKE 'Failed to send%') "
+                 f"OR {LOGGER} = 'app.services.email_webhook_service')",
         "above": 0, "window": 300, "paused": False,
-        "cause": "An email was given up on after retries. Search the logs for 'Failed to send' to see who "
-                 "missed what. If several fail, check the Resend account and API key.",
+        "cause": "An email was given up on after retries, or it bounced. Search the logs for 'Failed to send' or "
+                 "'Email bounced' to see who missed what. If several fail, check the Resend account and API key.",
     },
     {
         # The sweep logs recovered payments, and missing Razorpay credentials, as
@@ -109,6 +110,13 @@ ALERTS = [
         "above": 0, "window": 300, "paused": False,
         "cause": "A background job failed: booking reminders, push campaigns, the payment sweep or token "
                  "cleanup. Search the logs for logger app.core.tasks or notification_service.",
+    },
+    {
+        "name": "Lubist: app crash",
+        "where": f"{IS_ERROR} AND {LOGGER} = 'app.api.client_errors'",
+        "above": 0, "window": 300, "paused": False,
+        "cause": "The website, admin panel or a mobile app crashed for a user. Search the logs for logger "
+                 "app.api.client_errors: the message names the app and page, client_stack has the details.",
     },
     {
         "name": "Lubist: slow app",
