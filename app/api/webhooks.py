@@ -3,6 +3,7 @@ Webhook Endpoints - Thin Layer
 
     POST /webhooks/razorpay — Razorpay event deliveries
     POST /webhooks/delivery — delivery-partner shipment updates (neutral format)
+    POST /webhooks/resend   — emails that bounced or failed after Resend took them
 
 Unauthenticated by necessity: Razorpay has no token of ours. The HMAC in
 `X-Razorpay-Signature`, computed over the exact request body with the webhook
@@ -27,8 +28,10 @@ import logging
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request, Response, status
 from supabase import Client
 
+from app.core.config import settings
 from app.core.database import get_db_client
 from app.core.rate_limit import limiter
+from app.services import email_webhook_service
 from app.services.webhook_service import RazorpayWebhookService, WebhookSecretMissing
 
 logger = logging.getLogger(__name__)
@@ -159,3 +162,38 @@ async def delivery_webhook(
 
     logger.info(f"Delivery webhook handled: {result}")
     return {"status": "ok", **result}
+
+
+# =====================================================
+# Resend (email delivery events)
+# =====================================================
+
+@router.post("/resend", include_in_schema=False)
+@limiter.exempt
+async def resend_webhook(
+    request: Request,
+    response: Response,
+    svix_id: str = Header(None),
+    svix_timestamp: str = Header(None),
+    svix_signature: str = Header(None),
+):
+    """Bounced and failed emails. Same status-code contract as the Razorpay webhook."""
+    # Warnings, not errors: this module's ERROR lines raise the payment alert.
+    if not settings.RESEND_WEBHOOK_SECRET:
+        logger.warning("Resend webhook rejected: RESEND_WEBHOOK_SECRET is not set. Deliveries will be retried.")
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"status": "not_configured"}
+
+    raw_body = await request.body()
+    if not email_webhook_service.signature_is_valid(
+        raw_body, svix_id, svix_timestamp, svix_signature, settings.RESEND_WEBHOOK_SECRET
+    ):
+        logger.warning(f"Resend webhook rejected: signature did not verify ({len(raw_body)} byte body)")
+        response.status_code = status.HTTP_400_BAD_REQUEST
+        return {"status": "invalid_signature"}
+
+    event = RazorpayWebhookService.parse_body(raw_body)
+    if event is None:
+        response.status_code = status.HTTP_400_BAD_REQUEST
+        return {"status": "invalid_body"}
+    return {"status": "ok", "action": await email_webhook_service.handle_event(event)}

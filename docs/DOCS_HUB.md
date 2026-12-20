@@ -59,7 +59,7 @@ tags: [backend, reference, current, coupons]
 
 <!-- BEGIN GENERATED: build_docs_hub.py -->
 
-_38 docs. Regenerate with `python scripts/build_docs_hub.py`._
+_39 docs. Regenerate with `python scripts/build_docs_hub.py`._
 
 ## Needs attention
 
@@ -80,6 +80,7 @@ flowchart LR
   end
   subgraph backend["Backend (FastAPI)"]
     backend_SETUP_md["Backend local setup"]
+    backend_docs_BACKUP_AND_RESTORE_md["Backup and restore (production)"]
     backend_docs_BANNER_API_md["Home banner (carousel) API"]
     backend_docs_BLOG_md["Blog & SEO"]
     backend_docs_COUPONS_md["Coupons & discounts"]
@@ -127,6 +128,8 @@ flowchart LR
   backend_docs_API_PARITY_md --- backend_docs_QUALITY_SYSTEM_md
   backend_docs_API_PARITY_md --- lubist_mobile_application_docs_API_CONTRACT_md
   backend_docs_API_PARITY_md --- lubist_vendor_application_docs_API_CONTRACT_md
+  backend_docs_BACKUP_AND_RESTORE_md --- backend_docs_MIGRATION_SAFETY_md
+  backend_docs_BACKUP_AND_RESTORE_md --- backend_docs_TECH_DEBT_md
   backend_docs_BANNER_API_md --- backend_docs_BLOG_md
   backend_docs_BLOG_md --- backend_docs_FEATURE_FLAGS_md
   backend_docs_BLOG_md --- salon_management_next_docs_ARCHITECTURE_md
@@ -196,6 +199,7 @@ flowchart LR
   backend_docs_FEATURE_FLAGS_md --- salon_management_next_docs_CONVENTIONS_md
   click backend_SETUP_md "../SETUP.md"
   click backend_docs_API_PARITY_md "API_PARITY.md"
+  click backend_docs_BACKUP_AND_RESTORE_md "BACKUP_AND_RESTORE.md"
   click backend_docs_BANNER_API_md "BANNER_API.md"
   click backend_docs_BLOG_md "BLOG.md"
   click backend_docs_CLIENT_APPS_AND_VERSIONING_md "CLIENT_APPS_AND_VERSIONING.md"
@@ -269,6 +273,7 @@ flowchart LR
 | [Rate limiting](rate-limiting-guide.md) | reference | ✅ current | A client or test gets 429s, scripted logins start failing, or you're adding a sensitive endpoint that needs a limit. |
 | [Regular buyer (B2B) workflow](REGULAR_BUYER_WORKFLOW.md) | reference | ✅ current | Anything about the regular_buyer role — RM intake, admin approval, how the buyer logs in, the registration fee, wholesale (B2B) prices, or a buyer who can't order. |
 | [system_config keys](system_config.md) | reference | ✅ current | Changing a fee, Razorpay keys, booking rules, RM scoring or app version policy — or a payment fails because a key is missing on a fresh environment. |
+| [Backup and restore (production)](BACKUP_AND_RESTORE.md) | runbook | ✅ current | Taking the daily production backup, or recovering lost or damaged production data. |
 | [Database migrations — workflow & safety](MIGRATION_SAFETY.md) | runbook | ✅ current | Before writing ANY schema change, before `supabase db push`, or when local and remote migration history disagree. |
 | [Email via Resend (both channels)](RESEND_EMAIL_SETUP.md) | runbook | ✅ current | Emails aren't arriving, setting up email on a new environment, or editing the Supabase auth email templates. |
 | [Feature flags (entitlements)](FEATURE_FLAGS.md) | runbook | ✅ current | Shipping a feature to prod before the client pays for it, handing a feature over, or marking an account as internal staff. |

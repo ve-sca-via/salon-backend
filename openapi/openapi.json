@@ -2953,6 +2953,69 @@
         "title": "CartResponse",
         "type": "object"
       },
+      "ClientErrorReport": {
+        "properties": {
+          "app": {
+            "enum": [
+              "website",
+              "admin",
+              "customer-app",
+              "partner-app"
+            ],
+            "title": "App",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Page or screen; any query string is dropped",
+            "title": "Path"
+          },
+          "stack": {
+            "anyOf": [
+              {
+                "maxLength": 6000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stack"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "app",
+          "message"
+        ],
+        "title": "ClientErrorReport",
+        "type": "object"
+      },
       "CompleteRegistrationRequest": {
         "description": "Schema for vendor registration completion",
         "properties": {
@@ -15715,6 +15778,41 @@
         "summary": "Submit Career Application",
         "tags": [
           "Careers"
+        ]
+      }
+    },
+    "/api/v1/client-errors": {
+      "post": {
+        "description": "Log one crash seen by a user.",
+        "operationId": "report_client_error_api_v1_client_errors_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientErrorReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Client Error",
+        "tags": [
+          "Client Errors"
         ]
       }
     },

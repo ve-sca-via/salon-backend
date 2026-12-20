@@ -144,6 +144,9 @@ class Settings(BaseSettings):
     # Optional so the app still boots without it — sends then no-op with a
     # warning instead of crashing at import.
     RESEND_API_KEY: str = ""
+    # Signing secret ("whsec_...") of the Resend webhook that reports bounces to
+    # POST /webhooks/resend. Empty = the endpoint answers 503 and Resend retries.
+    RESEND_WEBHOOK_SECRET: str = ""
 
     # Expo push service (https://docs.expo.dev/push-notifications/sending-notifications/).
     # Optional: sending works without a token; set one to enable Expo's
