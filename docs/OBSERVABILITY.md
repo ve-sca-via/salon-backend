@@ -3,7 +3,7 @@ title: Observability (Better Stack logs & uptime)
 area: backend
 type: runbook
 status: current
-updated: 2026-11-12
+updated: 2026-12-19
 read_when: Investigating a production error, querying logs, or checking uptime alerts. Logs are kept only 3 days.
 related:
   - backend/docs/incidents/2026-09-23_salon_id_500.md
@@ -177,6 +177,39 @@ is safe to expose.
 Note: `recovery_period` and `confirmation_period` only accept
 `[0, 60, 180, 300, 900, 1800, 3600, 7200]`; other values are rejected with 422.
 
+## Log alerts
+
+`scripts/betterstack_alerts.py` defines the alerts and creates or updates them in
+place. They email the Better Stack team, and are checked every minute (every 5 minutes for
+missing logs, the most often Better Stack allows for a 30-minute window).
+
+| Alert | Fires when | State |
+|---|---|---|
+| Lubist: no logs arriving | no log line at all for 30 min | active |
+| Lubist: payment error | any ERROR from the payment, webhook or product-order code in 5 min | active |
+| Lubist: server errors | more than 2 failed requests (5xx) in 10 min, phone login excluded | active |
+| Lubist: phone login failing | more than 2 failed phone-login requests in 10 min | **paused** until the MessageCentral subscription is renewed |
+
+```bash
+python scripts/betterstack_alerts.py            # show what exists
+python scripts/betterstack_alerts.py --replay   # incidents each would have opened in the last 3 days
+python scripts/betterstack_alerts.py --apply    # push changes made in the script
+```
+
+The missing-logs alert exists because forwarding from DigitalOcean stopped on 19 Dec 2026
+from 04:58 to 10:16 UTC while the API stayed up, until a deploy restarted the app. The
+cause is unknown. While logs are missing, none of the other alerts can fire.
+
+Most lines are stored twice, although DigitalOcean has one log destination. The alerts
+count distinct lines (`uniqExact(raw)`); do the same in your own queries.
+
+To switch the phone-login alert on, set its `paused` to `False` and run `--apply`.
+
+The app's JSON fields are stored under `message_json`, so queries need
+`JSONExtractString(raw, 'message_json', 'level')`. The top level of `raw` holds only
+the syslog wrapper; a query on `raw.logger` matches nothing and gives no error. Replay
+every new rule, since a wrong field name looks the same as a quiet day.
+
 ## Querying logs
 
 Use `scripts/betterstack_query.py`. It reads credentials from
@@ -208,6 +241,7 @@ Distinguishing the failures:
 
 | Response | Meaning |
 |---|---|
+| 401 `Authentication failed.` | the SQL connection's login no longer works; create a new one under Integrations |
 | 403 `AUTHENTICATION_FAILED` | username/password wrong |
 | 500 `Failed to connect: fetch failed` | the bad URL param, **or** a connection still provisioning |
 

@@ -3,7 +3,7 @@ title: Partial updates (edit forms)
 area: cross-cutting
 type: reference
 status: current
-updated: 2026-11-12
+updated: 2026-12-20
 read_when: Writing or debugging any edit form / PUT-PATCH schema — blank vs null vs missing, and the 422 that names the field.
 related:
   - backend/docs/COUPONS.md
@@ -84,6 +84,10 @@ schema requires. Postgres answers SQLSTATE 23502, which
 `required_field_cleared_response` turns into a **400 naming the column**
 (`error_code: REQUIRED_FIELD`) rather than a generic 500.
 
+Products differ: `update_product` clears only the columns in `CLEARABLE_FIELDS`
+(`app/services/product_service.py`) and ignores a `null` for any other. Clearing
+a sale price also clears its percentage.
+
 ## Error shape
 
 A 422 body:
@@ -140,7 +144,8 @@ route-walking test is there because that mistake is easy to repeat.
   `src/lib/api-error.ts` already parses `errors[]` into `fieldErrors` for
   wiring straight into react-hook-form. `edit-profile-form.tsx` is the
   reference usage.
-- **`salon-admin-panel`** — `src/utils/apiErrorMessage.js` now reads `errors[]`
+- **`salon-admin-panel`** — the product edit form sends `null` for optional
+  fields the admin emptied. `src/utils/apiErrorMessage.js` now reads `errors[]`
   and FastAPI's array `detail`. Every page benefits without being touched,
   because `axiosBaseQuery` funnels all errors through it into `error.data.detail`,
   which is what the pages read.

@@ -223,7 +223,7 @@ async def delete_service_category(
             )
         
         # Get the category's display_order before deleting
-        category_response = db.table("service_categories").select("display_order").eq("id", category_id).single().execute()
+        category_response = db.table("service_categories").select("name, display_order").eq("id", category_id).single().execute()
         
         if not category_response.data:
             raise HTTPException(
@@ -237,11 +237,18 @@ async def delete_service_category(
         # Delete the category
         db.table("service_categories").delete().eq("id", category_id).execute()
         
-        # Auto-reorder: decrement display_order for all categories that came after the deleted one
-        # This removes gaps in the ordering
-        db.table("service_categories").update({
-            "display_order": db.func("display_order - 1")
-        }).gt("display_order", deleted_order).execute()
+        # Close the gap left in the ordering. The category is already gone, so a
+        # failure here is logged and must not report the delete as failed.
+        try:
+            later = db.table("service_categories").select("id, display_order").gt(
+                "display_order", deleted_order
+            ).execute()
+            for row in later.data or []:
+                db.table("service_categories").update(
+                    {"display_order": row["display_order"] - 1}
+                ).eq("id", row["id"]).execute()
+        except Exception as e:
+            logger.error(f"Failed to renumber categories after deleting {category_id}: {e}")
         
         # Log activity
         try:
