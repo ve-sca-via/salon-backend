@@ -59,7 +59,7 @@ tags: [backend, reference, current, coupons]
 
 <!-- BEGIN GENERATED: build_docs_hub.py -->
 
-_37 docs. Regenerate with `python scripts/build_docs_hub.py`._
+_38 docs. Regenerate with `python scripts/build_docs_hub.py`._
 
 ## Needs attention
 
@@ -117,6 +117,9 @@ flowchart LR
   subgraph partner["Partner app (Expo)"]
     lubist_vendor_application_README_md["Lubist Partner (vendor app) — README"]
     lubist_vendor_application_docs_API_CONTRACT_md["Partner app — API contract, client headers, force-update"]
+  end
+  subgraph admin["Admin panel"]
+    salon_admin_panel_docs_RESPONSIVE_GUIDE_md["Responsive guide"]
   end
   backend_SETUP_md --- backend_docs_environment_keys_guide_md
   backend_SETUP_md --- backend_docs_MIGRATION_SAFETY_md
@@ -222,6 +225,7 @@ flowchart LR
   click lubist_mobile_application_docs_RELEASING_md "../../lubist_mobile_application/docs/RELEASING.md"
   click lubist_vendor_application_README_md "../../lubist_vendor_application/README.md"
   click lubist_vendor_application_docs_API_CONTRACT_md "../../lubist_vendor_application/docs/API_CONTRACT.md"
+  click salon_admin_panel_docs_RESPONSIVE_GUIDE_md "../../salon-admin-panel/docs/RESPONSIVE_GUIDE.md"
   click salon_management_next_README_md "../../salon_management_next/README.md"
   click salon_management_next_docs_ARCHITECTURE_md "../../salon_management_next/docs/ARCHITECTURE.md"
   click salon_management_next_docs_BACKLOG_md "../../salon_management_next/docs/BACKLOG.md"
@@ -296,6 +300,12 @@ flowchart LR
 |---|---|---|---|
 | [Lubist Partner (vendor app) — README](../../lubist_vendor_application/README.md) | guide | ✅ current | Working on the Partner mobile app (salon owners, business buyers, relationship managers) — setup, first-build prerequisites, code map, performance rules, what mirrors the web portal, gotchas. |
 | [Partner app — API contract, client headers, force-update](../../lubist_vendor_application/docs/API_CONTRACT.md) | reference | ✅ current | Regenerating the Partner app's API types, its force-update / customer-account redirect, or its client-identification headers. |
+
+## Admin panel
+
+| Doc | Type | Status | Read when |
+|---|---|---|---|
+| [Responsive guide](../../salon-admin-panel/docs/RESPONSIVE_GUIDE.md) | guide | ✅ current | Adding or changing any admin screen, table, dialog or filter bar |
 
 <!-- END GENERATED: build_docs_hub.py -->
 

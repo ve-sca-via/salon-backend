@@ -610,6 +610,40 @@ def test_update_recalculates_discount_percentage(pr):
     assert r.json()["product"]["discount_percentage"] == 20.0
 
 
+def test_update_null_clears_optional_fields(pr):
+    prod = pr.seed_product(
+        name="Item", price=1000.0, discount_price=800.0, discount_percentage=20.0,
+        b2b_discount_price=700.0, b2b_discount_percentage=30.0,
+        sku="SKU-1", tags=["hair"],
+    )
+    pr.login_admin()
+
+    # The percentage sent along with the cleared price must not survive it.
+    r = pr.client.put(f"{PRODUCTS}/{prod['id']}", json={
+        "price": 1000.0, "discount_price": None, "b2b_discount_price": None,
+        "b2b_discount_percentage": 30.0, "sku": None, "description": None, "tags": None,
+    })
+    assert r.status_code == 200, r.text
+    row = pr.db.table("products").rows[0]
+    for col in ("discount_price", "discount_percentage", "b2b_discount_price",
+                "b2b_discount_percentage", "sku", "description"):
+        assert row[col] is None, col
+    assert row["tags"] == []
+
+
+def test_update_null_never_clears_a_required_field(pr):
+    prod = pr.seed_product(name="Item", price=1000.0)
+    pr.login_admin()
+
+    r = pr.client.put(f"{PRODUCTS}/{prod['id']}", json={
+        "name": None, "price": None, "is_active": None, "brand": "Lubist",
+    })
+    assert r.status_code == 200, r.text
+    row = pr.db.table("products").rows[0]
+    assert (row["name"], row["price"], row["is_active"], row["brand"]) == (
+        "Item", 1000.0, True, "Lubist")
+
+
 def test_update_slug_collision_rejected(pr):
     pr.seed_product(name="First", slug="taken-slug")
     target = pr.seed_product(name="Second", slug="second-slug")

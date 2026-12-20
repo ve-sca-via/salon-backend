@@ -20,7 +20,7 @@ No marker -> these run in the fast (no-stack) job alongside the smoke suite.
 """
 import re
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -28,6 +28,7 @@ from fastapi.testclient import TestClient
 from app.core.config import settings
 from app.core.database import get_db_client
 from app.core.auth import require_admin, TokenData
+from app.utils.scheduling import now_ist
 
 API = settings.API_PREFIX
 STATS = f"{API}/admin/stats"
@@ -189,7 +190,7 @@ def ad(app):
 # =====================================================================
 def test_dashboard_stats(ad):
     now = datetime.now().isoformat()
-    today = date.today().isoformat()
+    today = now_ist().date().isoformat()
 
     # vendor requests: 2 pending, 1 approved
     ad.add("vendor_join_requests", status="pending")

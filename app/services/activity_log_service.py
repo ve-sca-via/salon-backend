@@ -4,6 +4,7 @@ Simple implementation for audit trail on dashboard
 """
 import logging
 from typing import Optional, Dict, Any, List
+from fastapi import HTTPException
 from app.core.database import db_exec, get_db
 
 logger = logging.getLogger(__name__)
@@ -75,6 +76,10 @@ class ActivityLogService:
             
         Returns:
             List of activity log entries with user details
+
+        Raises:
+            HTTPException 500 if the query fails, so the dashboard can tell a
+            failure from "no activity"
         """
         try:
             db = get_db()
@@ -90,7 +95,7 @@ class ActivityLogService:
             
         except Exception as e:
             logger.error(f"Failed to fetch activity logs: {str(e)}")
-            return []
+            raise HTTPException(status_code=500, detail="Failed to fetch recent activity")
     
     @staticmethod
     async def get_by_entity(

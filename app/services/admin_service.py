@@ -3,8 +3,10 @@ Admin Service
 Handles admin-specific operations including dashboard statistics and vendor request management
 """
 from typing import List, Optional, Dict, Any
-from datetime import date, datetime
+from datetime import datetime
 import logging
+
+from app.utils.scheduling import now_ist
 
 logger = logging.getLogger(__name__)
 
@@ -108,8 +110,8 @@ class AdminService:
             ).execute()
             stats.total_bookings = total_bookings_response.count if total_bookings_response.count is not None else 0
             
-            # Count today's bookings
-            today = date.today().isoformat()
+            # Count today's bookings (booking dates are Indian calendar days)
+            today = now_ist().date().isoformat()
             today_bookings_response = self.db.table("bookings").select(
                 "id", count="exact"
             ).gte("booking_date", today).lte("booking_date", today).execute()
