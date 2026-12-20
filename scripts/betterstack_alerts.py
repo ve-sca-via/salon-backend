@@ -34,6 +34,9 @@ FAILED_REQUEST = (
     f"{LOGGER} = 'app.core.middleware' AND "
     f"({STATUS} >= 500 OR {LEVEL} = 'ERROR')"
 )
+MESSAGE = "JSONExtractString(raw, 'message_json', 'message')"
+DURATION_MS = "JSONExtractFloat(raw, 'message_json', 'duration_ms')"
+IS_ERROR = f"{LEVEL} IN ('ERROR', 'CRITICAL')"
 PHONE_LOGIN = f"{PATH} LIKE '/api/v1/auth/login/phone%'"
 PAYMENT_LOGGERS = ", ".join(f"'{name}'" for name in (
     "app.api.payments", "app.api.webhooks", "app.services.payment",
@@ -57,7 +60,7 @@ ALERTS = [
     },
     {
         "name": "Lubist: payment error",
-        "where": f"{LEVEL} IN ('ERROR', 'CRITICAL') AND {LOGGER} IN ({PAYMENT_LOGGERS})",
+        "where": f"{IS_ERROR} AND {LOGGER} IN ({PAYMENT_LOGGERS})",
         "above": 0, "window": 300, "paused": False,
         "cause": "The backend logged a payment error. A customer may have paid without getting "
                  "a booking or order. Search the logs for level ERROR and logger payment or webhook.",
@@ -68,6 +71,51 @@ ALERTS = [
         "above": 2, "window": 600, "paused": False,
         "cause": "More than 2 API requests failed with a server error within 10 minutes. "
                  "Run: python scripts/betterstack_query.py --endpoints --hours 1",
+    },
+    {
+        "name": "Lubist: salon onboarding failure",
+        "where": f"{IS_ERROR} AND ({LOGGER} = 'app.services.vendor_approval_service' "
+                 f"OR ({LOGGER} = 'app.services.rm_service' AND {MESSAGE} LIKE 'Failed to create vendor request%') "
+                 # The owner's own step: opening the emailed link and setting a password.
+                 f"OR ({LOGGER} = 'app.services.vendor_service' AND ({MESSAGE} LIKE 'Auth user creation failed%' "
+                 f"OR {MESSAGE} LIKE 'Vendor profile creation failed%' OR {MESSAGE} LIKE 'Vendor-salon linking failed%')))",
+        "above": 0, "window": 300, "paused": False,
+        "cause": "An RM submission, a salon or buyer approval, or an owner's registration failed. The salon may be missing, "
+                 "have no map location, or not have received its registration email. Check the request in "
+                 "the admin panel, then search the logs for vendor_approval_service.",
+    },
+    {
+        # "Failed to send" is logged once the retries are used up, so a send that
+        # works on the second try stays quiet.
+        "name": "Lubist: email not sent",
+        "where": f"{IS_ERROR} AND {LOGGER} = 'app.services.email' AND {MESSAGE} LIKE 'Failed to send%'",
+        "above": 0, "window": 300, "paused": False,
+        "cause": "An email was given up on after retries. Search the logs for 'Failed to send' to see who "
+                 "missed what. If several fail, check the Resend account and API key.",
+    },
+    {
+        # The sweep logs recovered payments, and missing Razorpay credentials, as
+        # WARNING. What it could not complete is ERROR: the payment error alert.
+        "name": "Lubist: payment rescued by the sweep",
+        "where": f"{LEVEL} = 'WARNING' AND {LOGGER} = 'app.services.payment_reconciliation'",
+        "above": 0, "window": 300, "paused": False,
+        "cause": "The payment sweep had to step in. Either it completed a payment that the browser and the "
+                 "Razorpay webhook both missed (the customer is fine; check webhook deliveries in Razorpay), "
+                 "or it has no Razorpay credentials. Search the logs for 'Payment sweep'.",
+    },
+    {
+        "name": "Lubist: background job failure",
+        "where": f"{IS_ERROR} AND {LOGGER} IN ('app.core.tasks', 'app.services.notification_service')",
+        "above": 0, "window": 300, "paused": False,
+        "cause": "A background job failed: booking reminders, push campaigns, the payment sweep or token "
+                 "cleanup. Search the logs for logger app.core.tasks or notification_service.",
+    },
+    {
+        "name": "Lubist: slow app",
+        "where": f"{LOGGER} = 'app.core.middleware' AND {DURATION_MS} >= 2000",
+        "above": 5, "window": 600, "paused": False,
+        "cause": "More than 5 API requests took 2 seconds or longer within 10 minutes. Check DigitalOcean CPU "
+                 "and memory, then Supabase, and look for one slow endpoint in the logs (duration_ms).",
     },
     {
         # Paused: the MessageCentral subscription is lapsed, so this would fire

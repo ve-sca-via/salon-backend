@@ -3,7 +3,7 @@ title: Observability (Better Stack logs & uptime)
 area: backend
 type: runbook
 status: current
-updated: 2026-12-19
+updated: 2026-12-20
 read_when: Investigating a production error, querying logs, or checking uptime alerts. Logs are kept only 3 days.
 related:
   - backend/docs/incidents/2026-09-23_salon_id_500.md
@@ -170,6 +170,10 @@ Monitor `4967543` now watches production:
 | Regions | eu, us, as |
 | Alerting | email |
 
+Two more monitors use the same settings with a 30s timeout: `5451207` (www.lubist.com,
+keyword `Lubist`) and `5451208` (admin.lubist.com, keyword `Lubist Admin`). The admin one
+only proves the page shell loads, not that the app inside it works.
+
 Keyword rather than status code on purpose: a 200 with a broken body should
 still raise an incident. `/health` returns a minimal body in production, so it
 is safe to expose.
@@ -188,6 +192,11 @@ missing logs, the most often Better Stack allows for a 30-minute window).
 | Lubist: no logs arriving | no log line at all for 30 min | active |
 | Lubist: payment error | any ERROR from the payment, webhook or product-order code in 5 min | active |
 | Lubist: server errors | more than 2 failed requests (5xx) in 10 min, phone login excluded | active |
+| Lubist: salon onboarding failure | any ERROR from an RM submission, an approval or an owner's registration in 5 min | active |
+| Lubist: email not sent | the backend gave up on an email (after retries) in 5 min; bounces and Supabase Auth emails are not covered | active |
+| Lubist: payment rescued by the sweep | the sweep completed a payment that browser and webhook both missed, or has no Razorpay credentials | active |
+| Lubist: background job failure | any ERROR from the scheduler, reminders, campaigns or payment sweep loop in 5 min | active |
+| Lubist: slow app | more than 5 requests of 2 s or longer in 10 min | active |
 | Lubist: phone login failing | more than 2 failed phone-login requests in 10 min | **paused** until the MessageCentral subscription is renewed |
 
 ```bash
