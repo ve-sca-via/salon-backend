@@ -33,6 +33,15 @@ def _generate_slug(name: str) -> str:
     return slug
 
 
+# Optional columns an edit may clear by sending null. A null for any other
+# column (name, price, ...) is ignored, since those must always have a value.
+CLEARABLE_FIELDS = frozenset({
+    "description", "short_description", "sku", "brand", "weight", "tags",
+    "discount_price", "discount_percentage",
+    "b2b_discount_price", "b2b_discount_percentage",
+})
+
+
 def _compute_discount_pct(price: Optional[float], sale_price: Optional[float]) -> Optional[float]:
     """
     Compute a discount percentage from a base price and a sale price.
@@ -460,7 +469,8 @@ class ProductService:
 
         Args:
             product_id: Product UUID
-            updates: Fields to update (only non-None values)
+            updates: Fields to update. None clears an optional field
+                (CLEARABLE_FIELDS) and is ignored for any other.
 
         Returns:
             Updated product dict
@@ -470,8 +480,12 @@ class ProductService:
             HTTPException 400 on validation errors
         """
         try:
-            # Filter out None values
-            safe_updates = {k: v for k, v in updates.items() if v is not None}
+            safe_updates = {
+                k: v for k, v in updates.items()
+                if v is not None or k in CLEARABLE_FIELDS
+            }
+            if "tags" in safe_updates and safe_updates["tags"] is None:
+                safe_updates["tags"] = []
 
             if not safe_updates:
                 raise HTTPException(
@@ -511,13 +525,14 @@ class ProductService:
                 if "discount_price" in safe_updates or "price" in safe_updates:
                     discount_price = safe_updates.get("discount_price", current.get("discount_price"))
                     pct = _compute_discount_pct(price, discount_price)
-                    if pct is not None:
+                    # No sale price means no percentage either, even if one was sent.
+                    if pct is not None or "discount_price" in safe_updates:
                         safe_updates["discount_percentage"] = pct
 
                 if "b2b_discount_price" in safe_updates or "price" in safe_updates:
                     b2b_price = safe_updates.get("b2b_discount_price", current.get("b2b_discount_price"))
                     pct = _compute_discount_pct(price, b2b_price)
-                    if pct is not None:
+                    if pct is not None or "b2b_discount_price" in safe_updates:
                         safe_updates["b2b_discount_percentage"] = pct
 
             response = await db_exec(
