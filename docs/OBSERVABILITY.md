@@ -193,9 +193,10 @@ missing logs, the most often Better Stack allows for a 30-minute window).
 | Lubist: payment error | any ERROR from the payment, webhook or product-order code in 5 min | active |
 | Lubist: server errors | more than 2 failed requests (5xx) in 10 min, phone login excluded | active |
 | Lubist: salon onboarding failure | any ERROR from an RM submission, an approval or an owner's registration in 5 min | active |
-| Lubist: email not sent | the backend gave up on an email (after retries) in 5 min; bounces and Supabase Auth emails are not covered | active |
+| Lubist: email not sent | the backend gave up on an email (after retries), or Resend reported a bounce or failure. Bounces need the Resend webhook, see below | active |
 | Lubist: payment rescued by the sweep | the sweep completed a payment that browser and webhook both missed, or has no Razorpay credentials | active |
 | Lubist: background job failure | any ERROR from the scheduler, reminders, campaigns or payment sweep loop in 5 min | active |
+| Lubist: app crash | a crash report from the website, admin panel or a mobile app (`POST /client-errors`) in 5 min | active |
 | Lubist: slow app | more than 5 requests of 2 s or longer in 10 min | active |
 | Lubist: phone login failing | more than 2 failed phone-login requests in 10 min | **paused** until the MessageCentral subscription is renewed |
 
@@ -204,6 +205,15 @@ python scripts/betterstack_alerts.py            # show what exists
 python scripts/betterstack_alerts.py --replay   # incidents each would have opened in the last 3 days
 python scripts/betterstack_alerts.py --apply    # push changes made in the script
 ```
+
+**Email bounces.** Resend calls `POST /api/v1/webhooks/resend`, signed with
+`RESEND_WEBHOOK_SECRET` (backend env). Create it in Resend under Webhooks with the events
+`email.bounced`, `email.failed` and `email.complained`. It covers the whole Resend account, so it
+includes the Supabase Auth emails as long as those are sent through Resend.
+
+**App crashes.** The website and admin panel report from their error boundaries, the mobile
+apps from React Native's global error handler. Stale-tab errors after a deploy are logged as
+WARNING and do not alert. Native mobile crashes appear only in the Play Console.
 
 The missing-logs alert exists because forwarding from DigitalOcean stopped on 19 Dec 2026
 from 04:58 to 10:16 UTC while the API stayed up, until a deploy restarted the app. The
