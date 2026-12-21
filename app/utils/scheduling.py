@@ -44,6 +44,11 @@ def now_ist() -> datetime:
     return datetime.now(_IST).replace(tzinfo=None)
 
 
+def ist_from_timestamp(value: str) -> datetime:
+    """A stored timestamptz (ISO string) as naive IST, comparable with now_ist()."""
+    return datetime.fromisoformat(value).astimezone(_IST).replace(tzinfo=None)
+
+
 def parse_date(date_str: str) -> date_cls:
     """Parse a YYYY-MM-DD date string."""
     return datetime.strptime(date_str, "%Y-%m-%d").date()

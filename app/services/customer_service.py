@@ -16,6 +16,7 @@ from app.schemas.response.vendor import SalonListResponse
 from app.services.payment_intent_service import PaymentIntentService
 from app.services.salon_service import SalonService
 from app.services.pricing_service import effective_service_price
+from app.utils.scheduling import ist_from_timestamp
 
 logger = logging.getLogger(__name__)
 
@@ -664,6 +665,7 @@ class CustomerService:
             salon_data=salon,
             convenience_fee_percentage=convenience_fee_percentage,
             idempotency_checked=True,
+            slots_checked_at=ist_from_timestamp(intent["created_at"]),
         )
 
         # Clear only what was paid for. `clear_cart` empties the whole cart, which
@@ -929,6 +931,7 @@ class CustomerService:
             # CART VALIDATION: Verify cart hasn't changed since payment order creation
             # This prevents race conditions where cart is modified between payment and checkout
             stored_cart = None
+            slots_checked_at = None
             if checkout_data.get("razorpay_order_id"):
                 order_id = checkout_data["razorpay_order_id"]
 
@@ -939,6 +942,7 @@ class CustomerService:
                 intent = await PaymentIntentService(self.db).get_by_order_id(order_id)
 
                 if intent:
+                    slots_checked_at = ist_from_timestamp(intent["created_at"])
                     if isinstance(intent.get("pricing"), dict):
                         pinned_pricing = intent["pricing"]
                     else:
@@ -1044,6 +1048,7 @@ class CustomerService:
                 salon_data=salon,
                 convenience_fee_percentage=convenience_fee_percentage,
                 idempotency_checked=True,
+                slots_checked_at=slots_checked_at,
             )
             
             # Clear cart after successful booking

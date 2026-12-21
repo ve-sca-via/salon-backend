@@ -274,6 +274,7 @@ class BookingService:
         salon_data: Optional[Dict[str, Any]] = None,
         convenience_fee_percentage: Optional[float] = None,
         idempotency_checked: bool = False,
+        slots_checked_at: Optional[datetime] = None,
     ) -> Dict[str, Any]:
         """
         Create new booking with multiple services support.
@@ -300,8 +301,13 @@ class BookingService:
                 The DB constraint from
                 20260122000000_add_razorpay_payment_id_idempotency.sql remains the
                 actual guarantee either way.
+            slots_checked_at: Naive IST time to judge "is this slot in the past"
+                against, instead of now. Paid paths pass the moment the payment
+                order was created: the slot was checked then, and a customer who
+                paid for it must not lose it because the payment or its webhook
+                landed after the slot started.
 
-            The last three exist because the cart checkout path had already done
+            The salon/fee/idempotency arguments exist because the cart checkout path had already done
             all three reads before calling this method (payment audit M-2/M-3/M-4).
 
         Returns:
@@ -346,7 +352,7 @@ class BookingService:
             # The slots endpoint already hides these, but a stale or tampered
             # client must not be able to book a slot that is in the past or on a
             # day the salon is closed. Same rules as the slots endpoint (IST).
-            self._validate_booking_datetime(salon_data, booking)
+            self._validate_booking_datetime(salon_data, booking, now=slots_checked_at)
 
             # Extract all service IDs for batch query (fix N+1 problem)
             service_ids = []
@@ -873,7 +879,9 @@ class BookingService:
             booking_id=booking["id"]
         )
     
-    def _validate_booking_datetime(self, salon_data: Dict[str, Any], booking) -> None:
+    def _validate_booking_datetime(
+        self, salon_data: Dict[str, Any], booking, now: Optional[datetime] = None
+    ) -> None:
         """
         Reject bookings for a past date, a past time slot, a day the salon is
         closed, or a time outside working hours. Enforces the same rules the
@@ -889,7 +897,7 @@ class BookingService:
 
         slots = booking.time_slots if getattr(booking, "time_slots", None) else []
         for slot in slots:
-            ok, reason = is_slot_bookable(salon_data, on_date, str(slot))
+            ok, reason = is_slot_bookable(salon_data, on_date, str(slot), now=now)
             if not ok:
                 raise ValidationError(reason, "time_slots")
 
