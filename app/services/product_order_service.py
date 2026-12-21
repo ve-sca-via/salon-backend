@@ -657,9 +657,16 @@ class ProductOrderService:
             for it in items_response.data or []:
                 items_by_order.setdefault(it['order_id'], []).append(it)
 
+            # The buyer's salon (vendors and business buyers have one), for the admin link.
+            salons_response = await db_exec(self.db.table("salons")\
+                .select("id, vendor_id")\
+                .in_("vendor_id", user_ids))
+            salon_by_owner = {s['vendor_id']: s['id'] for s in salons_response.data or []}
+
             result = []
             for order in orders:
                 order['profiles'] = profiles_map.get(order['user_id'])
+                order['salon_id'] = salon_by_owner.get(order['user_id'])
                 order['items'] = items_by_order.get(order['id'], [])
                 result.append(order)
 
