@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 INTENT_COLUMNS = (
     "id, razorpay_order_id, intent_type, customer_id, salon_id, amount, "
     "currency, pricing, cart_snapshot, coupon_code, booking_date, time_slots, "
-    "status, razorpay_payment_id, booking_id, captured_at, completed_at"
+    "status, razorpay_payment_id, booking_id, captured_at, completed_at, created_at"
 )
 
 

@@ -965,6 +965,52 @@ def test_checkout_rejects_a_bad_signature(cs, monkeypatch):
     assert cs.db.table("bookings").rows == []
 
 
+def _paid_for_a_slot_that_has_since_started(cs, monkeypatch, ordered_at_utc):
+    """
+    Customer picks today's 10:00 AM slot; it is now 10:05 IST. The order was
+    created at `ordered_at_utc`. Returns the seeded service.
+    """
+    import app.utils.scheduling as scheduling
+    monkeypatch.setattr(scheduling, "now_ist", lambda: datetime(2030, 5, 6, 10, 5))
+    salon, service = _seed_checkout_state(cs)
+    cs.db.table("payment_intents").rows[0].update(
+        booking_date="2030-05-06", created_at=ordered_at_utc)
+    _install_fake_razorpay(cs, monkeypatch, service)
+    _stub_booking_emails(monkeypatch)
+    cs.login()
+    return service
+
+
+def test_checkout_books_a_slot_that_started_while_the_customer_paid(cs, monkeypatch):
+    """Ordered at 09:50 IST: the slot was valid when the customer was charged."""
+    _paid_for_a_slot_that_has_since_started(cs, monkeypatch, "2030-05-06T04:20:00+00:00")
+
+    r = cs.client.post(f"{CUST}/cart/checkout", json=_checkout_payload(booking_date="2030-05-06"))
+    assert r.status_code == 200, r.text
+    assert len(cs.db.table("bookings").rows) == 1
+
+
+def test_checkout_still_refuses_a_slot_already_past_when_ordered(cs, monkeypatch):
+    """Ordered at 10:01 IST, after the 10:00 slot began: still refused."""
+    _paid_for_a_slot_that_has_since_started(cs, monkeypatch, "2030-05-06T04:31:00+00:00")
+
+    r = cs.client.post(f"{CUST}/cart/checkout", json=_checkout_payload(booking_date="2030-05-06"))
+    assert r.status_code == 400, r.text
+    assert cs.db.table("bookings").rows == []
+
+
+def test_webhook_books_a_slot_that_started_before_the_capture_arrived(cs, monkeypatch):
+    """The staging failure of 2026-12-21: capture landed 27 s after the slot began."""
+    _paid_for_a_slot_that_has_since_started(cs, monkeypatch, "2030-05-06T04:20:00+00:00")
+    intent = cs.db.table("payment_intents").rows[0]
+
+    booking = asyncio.run(customer_module.CustomerService(cs.db).create_booking_from_intent(
+        intent, "pay_LATE"))
+
+    assert booking is not None
+    assert cs.db.table("bookings").rows[0]["razorpay_payment_id"] == "pay_LATE"
+
+
 def test_checkout_rejects_a_salon_not_accepting_bookings(cs, monkeypatch):
     salon, service = _seed_checkout_state(cs, accepting_bookings=False)
     _install_fake_razorpay(cs, monkeypatch, service)
