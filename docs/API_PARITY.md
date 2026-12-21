@@ -130,19 +130,19 @@ A feature touching the API is done when every box that applies is ticked:
 
 <!-- BEGIN GENERATED: api_parity_report.py -->
 
-_Generated 2026-11-12 18:04 UTC by `scripts/api_parity_report.py` - do not edit by hand (everything between the GENERATED markers is overwritten on each run)._
+_Generated 2026-12-21 18:04 UTC by `scripts/api_parity_report.py` - do not edit by hand (everything between the GENERATED markers is overwritten on each run)._
 
 Scanned: **Web (Next)** `salon_management_next`; **Admin panel** `salon-admin-panel`; **Customer app** `lubist_mobile_application`; **Partner app** `lubist_vendor_application`
 
 ## Headline
 
-- Endpoints in contract: **183** (method + path)
+- Endpoints in contract: **213** (method + path)
 - Used by Web (Next): **101**
-- Used by Admin panel: **76**
-- Used by Customer app: **68**
-- Used by Partner app: **28**
-- Used by no client (excl. infra): **4**
-- Client calls with no matching endpoint/method (stale): **0**
+- Used by Admin panel: **97**
+- Used by Customer app: **76**
+- Used by Partner app: **60**
+- Used by no client (excl. infra): **5**
+- Client calls with no matching endpoint/method (stale): **1**
 - Helper calls whose path could not be resolved statically: **0**
 - API references in dead files (imported by nothing; not counted as usage): **0**
 
@@ -172,7 +172,7 @@ Audience: admin -> admin panel; rm -> web; vendor -> web + partner app; customer
 | `POST /customers/favorites/products` | Customer Portal | authenticated | Customer app |
 | `DELETE /customers/favorites/products/{product_id}` | Customer Portal | authenticated | Customer app |
 | `POST /customers/reviews` | Customer Portal | authenticated | Customer app |
-| `GET /products/{product_id}` | products | public (optional auth) (in-body check: admin) | Customer app |
+| `GET /products/{product_id}` | products | public (optional auth) (in-body check: admin) | Customer app, Partner app |
 
 ### Partner app behind web (vendor endpoint used by web, not by partner app) (3)
 
@@ -190,9 +190,30 @@ _none_
 
 _none_
 
-### Customer/RM/admin endpoints referenced in the partner app (0)
+### Customer/RM/admin endpoints referenced in the partner app (20)
 
-_none_
+| Endpoint | Feature | Role | Used by |
+|---|---|---|---|
+| `GET /customers/product-cart` | Customer Portal | authenticated | Web (Next), Customer app, Partner app |
+| `POST /customers/product-cart` | Customer Portal | authenticated | Web (Next), Customer app, Partner app |
+| `DELETE /customers/product-cart/clear/all` | Customer Portal | authenticated | Web (Next), Customer app, Partner app |
+| `DELETE /customers/product-cart/{item_id}` | Customer Portal | authenticated | Web (Next), Customer app, Partner app |
+| `PUT /customers/product-cart/{item_id}` | Customer Portal | authenticated | Web (Next), Customer app, Partner app |
+| `GET /rm/dashboard` | Relationship Manager | rm | Web (Next), Partner app |
+| `GET /rm/leaderboard` | Relationship Manager | public | Web (Next), Partner app |
+| `PUT /rm/profile` | Relationship Manager | rm | Web (Next), Partner app |
+| `GET /rm/vendor-requests` | Relationship Manager | rm | Web (Next), Partner app |
+| `POST /rm/vendor-requests` | Relationship Manager | rm | Web (Next), Partner app |
+| `DELETE /rm/vendor-requests/{request_id}` | Relationship Manager | rm | Web (Next), Partner app |
+| `GET /rm/vendor-requests/{request_id}` | Relationship Manager | rm | Web (Next), Partner app |
+| `PUT /rm/vendor-requests/{request_id}` | Relationship Manager | rm | Web (Next), Partner app |
+| `GET /product-orders/available-coupons` | product-orders | authenticated | Web (Next), Customer app, Partner app |
+| `POST /product-orders/create` | product-orders | authenticated | Web (Next), Customer app, Partner app |
+| `POST /product-orders/dev-verify/{order_id}` | product-orders | authenticated | Web (Next), Customer app, Partner app |
+| `GET /product-orders/my-orders` | product-orders | authenticated | Web (Next), Customer app, Partner app |
+| `POST /product-orders/validate-coupon` | product-orders | authenticated | Web (Next), Customer app, Partner app |
+| `POST /product-orders/verify` | product-orders | authenticated | Web (Next), Customer app, Partner app |
+| `GET /product-orders/{order_id}` | product-orders | authenticated | Web (Next), Customer app, Partner app |
 
 ### Admin endpoints not used by the admin panel (1)
 
@@ -204,7 +225,7 @@ _none_
 
 _none_
 
-### Endpoints used by no client (excl. infra) (4)
+### Endpoints used by no client (excl. infra) (5)
 
 | Endpoint | Feature | Role | Used by |
 |---|---|---|---|
@@ -212,10 +233,13 @@ _none_
 | `GET /rm/score-history` | Relationship Manager | rm | - |
 | `POST /vendors/process-payment` | Vendor Management | vendor | - |
 | `POST /admin/service-categories/reorder` | admin | admin | - |
+| `POST /notifications/inbox/{inbox_id}/read` | notifications | authenticated | - |
 
 ## Stale client calls (no matching backend endpoint)
 
-_none_
+| Client | Call | Problem | Where |
+|---|---|---|---|
+| Admin panel | `? /notifications/admin` | no such path | `src/services/api/notificationApi.js:13` |
 
 ## API references in dead files
 
@@ -230,22 +254,24 @@ Counts are endpoints in the tag used by each client.
 | Feature | Endpoints | Web (Next) | Admin panel | Customer app | Partner app | Unused |
 |---|---:|---:|---:|---:|---:|---:|
 | App Config | 1 | 0 | 0 | 1 | 1 | 0 |
-| Authentication | 18 | 17 | 4 | 18 | 7 | 0 |
+| Authentication | 18 | 17 | 4 | 18 | 11 | 0 |
 | Careers | 4 | 1 | 3 | 0 | 0 | 0 |
-| Customer Portal | 24 | 20 | 0 | 24 | 0 | 0 |
+| Client Errors | 1 | 0 | 1 | 0 | 0 | 0 |
+| Customer Portal | 24 | 20 | 0 | 24 | 5 | 0 |
 | Health & Status | 2 | 0 | 0 | 0 | 0 | 2 |
 | Partners | 3 | 1 | 2 | 0 | 0 | 0 |
 | Payments | 3 | 3 | 0 | 1 | 0 | 0 |
-| Relationship Manager | 10 | 8 | 0 | 0 | 0 | 2 |
-| Upload | 6 | 3 | 4 | 0 | 3 | 0 |
+| Relationship Manager | 10 | 8 | 0 | 0 | 8 | 2 |
+| Upload | 7 | 3 | 5 | 0 | 3 | 0 |
 | Vendor Management | 19 | 18 | 0 | 0 | 17 | 1 |
-| admin | 45 | 0 | 44 | 0 | 0 | 1 |
+| admin | 54 | 0 | 53 | 0 | 0 | 1 |
 | banners | 6 | 1 | 5 | 1 | 0 | 0 |
 | blog | 9 | 4 | 6 | 0 | 0 | 0 |
 | features | 3 | 0 | 3 | 0 | 0 | 0 |
-| location | 3 | 3 | 0 | 3 | 0 | 0 |
-| product-orders | 7 | 7 | 0 | 7 | 0 | 0 |
-| products | 9 | 4 | 5 | 5 | 0 | 0 |
+| location | 3 | 3 | 0 | 3 | 1 | 0 |
+| notifications | 19 | 0 | 10 | 8 | 2 | 1 |
+| product-orders | 7 | 7 | 0 | 7 | 7 | 0 |
+| products | 9 | 4 | 5 | 5 | 5 | 0 |
 | salons | 11 | 11 | 0 | 8 | 0 | 0 |
 
 ## Endpoint matrix
@@ -263,8 +289,8 @@ Counts are endpoints in the tag used by each client.
 | Endpoint | Role | Audience | Web (Next) | Admin panel | Customer app | Partner app |
 |---|---|---|---|---|---|---|
 | `POST /auth/login` | public | public | Y | Y | Y | Y |
-| `POST /auth/login/phone/send-otp` | public | public | Y |  | Y |  |
-| `POST /auth/login/phone/verify-otp` | public | public | Y |  | Y |  |
+| `POST /auth/login/phone/send-otp` | public | public | Y |  | Y | Y |
+| `POST /auth/login/phone/verify-otp` | public | public | Y |  | Y | Y |
 | `POST /auth/logout` | authenticated | shared | Y | Y | Y | Y |
 | `POST /auth/logout-all` | authenticated | shared |  |  | Y |  |
 | `DELETE /auth/me` | authenticated | shared | Y |  | Y |  |
@@ -276,8 +302,8 @@ Counts are endpoints in the tag used by each client.
 | `POST /auth/refresh` | public | public | Y | Y | Y | Y |
 | `POST /auth/resend-verification` | authenticated | shared | Y |  | Y |  |
 | `POST /auth/signup` | public | public | Y |  | Y |  |
-| `POST /auth/signup/phone/send-otp` | public | public | Y |  | Y |  |
-| `POST /auth/signup/phone/verify-otp` | public | public | Y |  | Y |  |
+| `POST /auth/signup/phone/send-otp` | public | public | Y |  | Y | Y |
+| `POST /auth/signup/phone/verify-otp` | public | public | Y |  | Y | Y |
 | `POST /auth/verify-phone/confirm-otp` | authenticated | shared | Y |  | Y |  |
 | `POST /auth/verify-phone/send-otp` | authenticated | shared | Y |  | Y |  |
 
@@ -289,6 +315,12 @@ Counts are endpoints in the tag used by each client.
 | `PATCH /careers/applications/{application_id}` | admin | admin |  | Y |  |  |
 | `GET /careers/applications/{application_id}/download/{document_type}` | admin | admin |  | Y |  |  |
 | `POST /careers/apply` | public | public | Y |  |  |  |
+
+### Client Errors
+
+| Endpoint | Role | Audience | Web (Next) | Admin panel | Customer app | Partner app |
+|---|---|---|---|---|---|---|
+| `POST /client-errors` | public | public |  | Y |  |  |
 
 ### Customer Portal
 
@@ -310,11 +342,11 @@ Counts are endpoints in the tag used by each client.
 | `POST /customers/favorites/products` | authenticated | customer |  |  | Y |  |
 | `DELETE /customers/favorites/products/{product_id}` | authenticated | customer |  |  | Y |  |
 | `DELETE /customers/favorites/{salon_id}` | authenticated | customer | Y |  | Y |  |
-| `GET /customers/product-cart` | authenticated | customer | Y |  | Y |  |
-| `POST /customers/product-cart` | authenticated | customer | Y |  | Y |  |
-| `DELETE /customers/product-cart/clear/all` | authenticated | customer | Y |  | Y |  |
-| `DELETE /customers/product-cart/{item_id}` | authenticated | customer | Y |  | Y |  |
-| `PUT /customers/product-cart/{item_id}` | authenticated | customer | Y |  | Y |  |
+| `GET /customers/product-cart` | authenticated | customer | Y |  | Y | Y |
+| `POST /customers/product-cart` | authenticated | customer | Y |  | Y | Y |
+| `DELETE /customers/product-cart/clear/all` | authenticated | customer | Y |  | Y | Y |
+| `DELETE /customers/product-cart/{item_id}` | authenticated | customer | Y |  | Y | Y |
+| `PUT /customers/product-cart/{item_id}` | authenticated | customer | Y |  | Y | Y |
 | `POST /customers/reviews` | authenticated | customer |  |  | Y |  |
 | `GET /customers/reviews/my-reviews` | authenticated | customer | Y |  | Y |  |
 | `PUT /customers/reviews/{review_id}` | authenticated | customer | Y |  | Y |  |
@@ -346,16 +378,16 @@ Counts are endpoints in the tag used by each client.
 
 | Endpoint | Role | Audience | Web (Next) | Admin panel | Customer app | Partner app |
 |---|---|---|---|---|---|---|
-| `GET /rm/dashboard` | rm | rm | Y |  |  |  |
-| `GET /rm/leaderboard` | public | rm | Y |  |  |  |
-| `PUT /rm/profile` | rm | rm | Y |  |  |  |
+| `GET /rm/dashboard` | rm | rm | Y |  |  | Y |
+| `GET /rm/leaderboard` | public | rm | Y |  |  | Y |
+| `PUT /rm/profile` | rm | rm | Y |  |  | Y |
 | `GET /rm/salons` | rm | rm |  |  |  |  |
 | `GET /rm/score-history` | rm | rm |  |  |  |  |
-| `GET /rm/vendor-requests` | rm | rm | Y |  |  |  |
-| `POST /rm/vendor-requests` | rm | rm | Y |  |  |  |
-| `DELETE /rm/vendor-requests/{request_id}` | rm | rm | Y |  |  |  |
-| `GET /rm/vendor-requests/{request_id}` | rm | rm | Y |  |  |  |
-| `PUT /rm/vendor-requests/{request_id}` | rm | rm | Y |  |  |  |
+| `GET /rm/vendor-requests` | rm | rm | Y |  |  | Y |
+| `POST /rm/vendor-requests` | rm | rm | Y |  |  | Y |
+| `DELETE /rm/vendor-requests/{request_id}` | rm | rm | Y |  |  | Y |
+| `GET /rm/vendor-requests/{request_id}` | rm | rm | Y |  |  | Y |
+| `PUT /rm/vendor-requests/{request_id}` | rm | rm | Y |  |  | Y |
 
 ### Upload
 
@@ -365,6 +397,7 @@ Counts are endpoints in the tag used by each client.
 | `GET /upload/agreement-document/signed-url` | authenticated | vendor | Y | Y |  | Y |
 | `POST /upload/cloudinary-banner-image` | authenticated | admin |  | Y |  |  |
 | `POST /upload/cloudinary-blog-image` | admin (feature-gated) | admin |  | Y |  |  |
+| `POST /upload/cloudinary-notification-image` | admin (feature-gated) | admin |  | Y |  |  |
 | `POST /upload/cloudinary-product-image` | authenticated | admin |  | Y |  |  |
 | `POST /upload/salon-image` | authenticated | vendor | Y |  |  | Y |
 
@@ -408,13 +441,21 @@ Counts are endpoints in the tag used by each client.
 | `DELETE /admin/coupons/{coupon_id}` | admin | admin |  | Y |  |  |
 | `GET /admin/coupons/{coupon_id}` | admin | admin |  | Y |  |  |
 | `PATCH /admin/coupons/{coupon_id}` | admin | admin |  | Y |  |  |
+| `POST /admin/inventory/{product_id}/adjust` | admin | admin |  | Y |  |  |
+| `GET /admin/inventory/{product_id}/movements` | admin | admin |  | Y |  |  |
 | `GET /admin/product-orders/` | admin | admin |  | Y |  |  |
+| `GET /admin/product-orders/{order_id}/events` | admin | admin |  | Y |  |  |
+| `POST /admin/product-orders/{order_id}/mark-refunded` | admin | admin |  | Y |  |  |
+| `PATCH /admin/product-orders/{order_id}/shipment` | admin | admin |  | Y |  |  |
 | `PATCH /admin/product-orders/{order_id}/status` | admin | admin |  | Y |  |  |
 | `GET /admin/recent-activity` | admin | admin |  | Y |  |  |
 | `GET /admin/rms` | admin | admin |  | Y |  |  |
+| `GET /admin/rms/{rm_id}` | admin | admin |  | Y |  |  |
 | `PUT /admin/rms/{rm_id}` | admin | admin |  | Y |  |  |
+| `POST /admin/rms/{rm_id}/reassign-salons` | admin | admin |  | Y |  |  |
 | `GET /admin/salons/` | admin | admin |  | Y |  |  |
 | `DELETE /admin/salons/{salon_id}` | admin | admin |  | Y |  |  |
+| `GET /admin/salons/{salon_id}` | admin | admin |  | Y |  |  |
 | `PUT /admin/salons/{salon_id}` | admin | admin |  | Y |  |  |
 | `POST /admin/salons/{salon_id}/send-payment-reminder` | admin | admin |  | Y |  |  |
 | `PUT /admin/salons/{salon_id}/status` | admin | admin |  | Y |  |  |
@@ -433,6 +474,7 @@ Counts are endpoints in the tag used by each client.
 | `POST /admin/service-categories/{category_id}/subcategories` | admin | admin |  | Y |  |  |
 | `PATCH /admin/service-categories/{category_id}/toggle-status` | admin | admin |  | Y |  |  |
 | `GET /admin/stats` | admin | admin |  | Y |  |  |
+| `GET /admin/trends` | admin | admin |  | Y |  |  |
 | `GET /admin/users/` | admin | admin |  | Y |  |  |
 | `POST /admin/users/` | admin | admin |  | Y |  |  |
 | `DELETE /admin/users/{user_id}` | admin | admin |  | Y |  |  |
@@ -479,35 +521,59 @@ Counts are endpoints in the tag used by each client.
 
 | Endpoint | Role | Audience | Web (Next) | Admin panel | Customer app | Partner app |
 |---|---|---|---|---|---|---|
-| `GET /location/pincode/{pincode}` | public | public | Y |  | Y |  |
+| `GET /location/pincode/{pincode}` | public | public | Y |  | Y | Y |
 | `GET /location/reverse-geocode` | public | public | Y |  | Y |  |
 | `GET /location/salons/nearby` | public | public | Y |  | Y |  |
+
+### notifications
+
+| Endpoint | Role | Audience | Web (Next) | Admin panel | Customer app | Partner app |
+|---|---|---|---|---|---|---|
+| `POST /notifications/admin/audience/preview` | admin (feature-gated) | admin |  | Y |  |  |
+| `GET /notifications/admin/campaigns` | admin (feature-gated) | admin |  | Y |  |  |
+| `POST /notifications/admin/campaigns` | admin (feature-gated) | admin |  | Y |  |  |
+| `DELETE /notifications/admin/campaigns/{campaign_id}` | admin (feature-gated) | admin |  | Y |  |  |
+| `GET /notifications/admin/campaigns/{campaign_id}` | admin (feature-gated) | admin |  | Y |  |  |
+| `PUT /notifications/admin/campaigns/{campaign_id}` | admin (feature-gated) | admin |  | Y |  |  |
+| `POST /notifications/admin/campaigns/{campaign_id}/schedule` | admin (feature-gated) | admin |  | Y |  |  |
+| `POST /notifications/admin/campaigns/{campaign_id}/send` | admin (feature-gated) | admin |  | Y |  |  |
+| `POST /notifications/admin/campaigns/{campaign_id}/test` | admin (feature-gated) | admin |  | Y |  |  |
+| `POST /notifications/admin/campaigns/{campaign_id}/unschedule` | admin (feature-gated) | admin |  | Y |  |  |
+| `DELETE /notifications/devices` | authenticated | shared |  |  | Y | Y |
+| `POST /notifications/devices` | authenticated | shared |  |  | Y | Y |
+| `GET /notifications/inbox` | authenticated | shared |  |  | Y |  |
+| `POST /notifications/inbox/read-all` | authenticated | shared |  |  | Y |  |
+| `GET /notifications/inbox/unread-count` | authenticated | shared |  |  | Y |  |
+| `POST /notifications/inbox/{inbox_id}/opened` | authenticated | shared |  |  | Y |  |
+| `POST /notifications/inbox/{inbox_id}/read` | authenticated | shared |  |  |  |  |
+| `GET /notifications/preferences` | authenticated | shared |  |  | Y |  |
+| `PUT /notifications/preferences` | authenticated | shared |  |  | Y |  |
 
 ### product-orders
 
 | Endpoint | Role | Audience | Web (Next) | Admin panel | Customer app | Partner app |
 |---|---|---|---|---|---|---|
-| `GET /product-orders/available-coupons` | authenticated | customer | Y |  | Y |  |
-| `POST /product-orders/create` | authenticated | customer | Y |  | Y |  |
-| `POST /product-orders/dev-verify/{order_id}` | authenticated | customer | Y |  | Y |  |
-| `GET /product-orders/my-orders` | authenticated | customer | Y |  | Y |  |
-| `POST /product-orders/validate-coupon` | authenticated | customer | Y |  | Y |  |
-| `POST /product-orders/verify` | authenticated | customer | Y |  | Y |  |
-| `GET /product-orders/{order_id}` | authenticated | customer | Y |  | Y |  |
+| `GET /product-orders/available-coupons` | authenticated | customer | Y |  | Y | Y |
+| `POST /product-orders/create` | authenticated | customer | Y |  | Y | Y |
+| `POST /product-orders/dev-verify/{order_id}` | authenticated | customer | Y |  | Y | Y |
+| `GET /product-orders/my-orders` | authenticated | customer | Y |  | Y | Y |
+| `POST /product-orders/validate-coupon` | authenticated | customer | Y |  | Y | Y |
+| `POST /product-orders/verify` | authenticated | customer | Y |  | Y | Y |
+| `GET /product-orders/{order_id}` | authenticated | customer | Y |  | Y | Y |
 
 ### products
 
 | Endpoint | Role | Audience | Web (Next) | Admin panel | Customer app | Partner app |
 |---|---|---|---|---|---|---|
-| `GET /products` | public (optional auth) | public | Y |  | Y |  |
+| `GET /products` | public (optional auth) | public | Y |  | Y | Y |
 | `POST /products` | admin | admin |  | Y |  |  |
 | `GET /products/admin/all` | admin | admin |  | Y |  |  |
-| `GET /products/categories` | public | public | Y | Y | Y |  |
-| `GET /products/slug/{slug}` | public (optional auth) | public | Y |  | Y |  |
+| `GET /products/categories` | public | public | Y | Y | Y | Y |
+| `GET /products/slug/{slug}` | public (optional auth) | public | Y |  | Y | Y |
 | `DELETE /products/{product_id}` | admin | admin |  | Y |  |  |
-| `GET /products/{product_id}` | public (optional auth) (in-body check: admin) | public |  |  | Y |  |
+| `GET /products/{product_id}` | public (optional auth) (in-body check: admin) | public |  |  | Y | Y |
 | `PUT /products/{product_id}` | admin | admin |  | Y |  |  |
-| `GET /products/{product_id}/related` | public (optional auth) | public | Y |  | Y |  |
+| `GET /products/{product_id}/related` | public (optional auth) | public | Y |  | Y | Y |
 
 ### salons
 

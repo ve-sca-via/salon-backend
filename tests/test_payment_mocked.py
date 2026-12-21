@@ -420,11 +420,11 @@ def test_cart_create_order_pins_the_snapshot_in_our_own_table(pm):
 
 def test_cart_create_order_pins_the_appointment_for_webhook_recovery(pm):
     """
-    The date and slots are not priced or validated here — they exist so the
-    `payment.captured` webhook can finish the booking if the browser never comes
-    back (audit C-3).
+    The date and slots are pinned so the `payment.captured` webhook can finish
+    the booking if the browser never comes back (audit C-3).
     """
     pm.seed_cart_item(user_id="u1", price=1000.0)
+    pm.seed_salon(salon_id="salon-1")
     pm.seed_config("convenience_fee_percentage", "10")
     pm.login_as("u1")
 
@@ -437,6 +437,24 @@ def test_cart_create_order_pins_the_appointment_for_webhook_recovery(pm):
     intent = pm.db.table("payment_intents").rows[0]
     assert intent["booking_date"] == "2099-03-04"
     assert intent["time_slots"] == ["10:00 AM", "10:15 AM"]
+
+
+def test_cart_create_order_refuses_a_past_slot_before_charging(pm):
+    """After payment the slot is judged as of order time, so this is the real check."""
+    pm.seed_cart_item(user_id="u1", price=1000.0)
+    pm.seed_salon(salon_id="salon-1")
+    pm.seed_config("convenience_fee_percentage", "10")
+    pm.login_as("u1")
+    FakeRazorpay.orders_created.clear()
+
+    r = pm.client.post(f"{PAYMENTS}/cart/create-order", json={
+        "booking_date": "2020-01-01",
+        "time_slots": ["10:00 AM"],
+    })
+    assert r.status_code == 400, r.text
+    assert "past" in r.text
+    assert FakeRazorpay.orders_created == []
+    assert pm.db.table("payment_intents").rows == []
 
 
 def test_cart_create_order_without_an_appointment_still_works(pm):

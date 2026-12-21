@@ -531,6 +531,19 @@ def test_list_happy(us):
     assert body["page"] == 1
 
 
+def test_list_links_owners_to_their_salon(us):
+    vendor = us.seed_profile(role="vendor")["id"]
+    customer = us.seed_profile(role="customer")["id"]
+    us.db.table("salons").rows.append({"id": "salon-1", "vendor_id": vendor})
+    us.login_admin()
+
+    r = us.client.get(f"{USERS}/")
+    assert r.status_code == 200, r.text
+    by_id = {u["id"]: u for u in r.json()["data"]}
+    assert by_id[vendor]["salon_id"] == "salon-1"
+    assert by_id[customer].get("salon_id") is None
+
+
 def test_list_role_filter(us):
     us.seed_profile(role="customer")
     us.seed_profile(role="relationship_manager")

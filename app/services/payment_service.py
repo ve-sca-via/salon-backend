@@ -27,6 +27,7 @@ from app.services.pricing_service import PricingService, LineItem
 from app.services.email import email_service
 from app.services.rm_notifications import RMNotifications
 from app.core.money import to_paise
+from app.utils.scheduling import is_slot_bookable, parse_date
 
 logger = logging.getLogger(__name__)
 
@@ -230,6 +231,19 @@ class PaymentService:
                     "quantity": quantity,
                     "unit_price": effective_unit_price
                 })
+
+            # Refuse a past/closed slot before the customer is charged. After
+            # payment the booking is judged against this moment, not the time
+            # the payment lands, so this is the check that counts.
+            if booking_date and time_slots:
+                salon_rows = await db_exec(self.db.table("salons").select(
+                    "opening_time, closing_time, working_days, business_hours"
+                ).eq("id", salon_id))
+                on_date = parse_date(booking_date)
+                for slot in time_slots:
+                    ok, reason = is_slot_bookable(salon_rows.data[0], on_date, slot)
+                    if not ok:
+                        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=reason)
 
             # Convenience fee percentage (admin-managed, cached briefly). Shared
             # accessor with the checkout path so both read it the same way.
