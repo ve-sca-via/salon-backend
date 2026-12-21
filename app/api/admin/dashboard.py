@@ -2,7 +2,7 @@
 Admin Dashboard API Endpoints
 Handles admin dashboard statistics and analytics
 """
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from app.core.auth import require_admin, TokenData
 from app.core.database import get_db_client
 from app.services.admin_service import AdminService
@@ -37,6 +37,15 @@ async def get_dashboard_stats(
     stats = await admin_service.get_dashboard_stats()
 
     return stats.to_dict()
+
+
+@router.get("/trends")
+async def get_dashboard_trends(
+    days: int = Query(30, ge=7, le=90),
+    admin_service: AdminService = Depends(get_admin_service)
+):
+    """Daily bookings, new salons, paid product orders and revenue for the dashboard charts."""
+    return {"success": True, "data": await admin_service.get_trends(days)}
 
 
 @router.get("/recent-activity")

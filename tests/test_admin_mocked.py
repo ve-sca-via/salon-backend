@@ -246,6 +246,43 @@ def test_dashboard_stats_requires_admin(ad):
 
 
 # =====================================================================
+# GET /admin/trends
+# =====================================================================
+def test_trends_buckets_by_indian_day(ad):
+    today = now_ist().date()
+    yesterday = today - timedelta(days=1)
+    # 20:00 UTC yesterday is already today in India.
+    late = f"{yesterday.isoformat()}T20:00:00+00:00"
+    early = f"{yesterday.isoformat()}T10:00:00+00:00"
+    ad.add("bookings", created_at=late)
+    ad.add("bookings", created_at=early)
+    ad.add("bookings", created_at="2000-01-01T00:00:00+00:00")   # outside the window
+    ad.add("salons", created_at=early)
+    ad.add("payments", status="success", amount=100, created_at=late)
+    ad.add("payments", status="failed", amount=999, created_at=late)
+    ad.add("vendor_registration_payments", status="success", amount=500, payment_completed_at=early)
+    ad.add("product_orders", payment_status="completed", total_amount=250, created_at=late)
+    ad.add("product_orders", payment_status="refunded", total_amount=999, created_at=late)
+    ad.login_admin()
+
+    r = ad.client.get(f"{API}/admin/trends", params={"days": 7})
+    assert r.status_code == 200, r.text
+    days = {d["date"]: d for d in r.json()["data"]}
+    assert len(days) == 7
+    assert days[today.isoformat()] == {
+        "date": today.isoformat(), "bookings": 1, "new_salons": 0, "product_orders": 1, "revenue": 350.0,
+    }
+    assert days[yesterday.isoformat()]["bookings"] == 1
+    assert days[yesterday.isoformat()]["new_salons"] == 1
+    assert days[yesterday.isoformat()]["revenue"] == 500.0
+
+
+def test_trends_rejects_out_of_range_days(ad):
+    ad.login_admin()
+    assert ad.client.get(f"{API}/admin/trends", params={"days": 365}).status_code == 422
+
+
+# =====================================================================
 # GET /admin/vendor-requests
 # =====================================================================
 def _vreq_row(ad, rm_id, status="pending", **over):
