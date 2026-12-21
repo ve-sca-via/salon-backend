@@ -60,6 +60,15 @@ async def get_all_salons_admin(
     }
 
 
+@router.get("/{salon_id}", operation_id="admin_get_salon_overview")
+async def get_salon_overview(
+    salon_id: UUIDPath,
+    salon_service: SalonService = Depends(get_salon_service)
+):
+    """The admin salon page: salon, onboarding RM, bookings, product orders, activity."""
+    return {"success": True, "data": await salon_service.get_admin_overview(salon_id)}
+
+
 @router.put("/{salon_id}", operation_id="admin_update_salon")
 async def update_salon(
     salon_id: UUIDPath,

@@ -54,6 +54,15 @@ async def get_all_rms(
     return rms
 
 
+@router.get("/{rm_id}", operation_id="admin_get_rm_overview")
+async def get_rm_overview(
+    rm_id: UUIDPath,
+    rm_service: RMService = Depends(get_rm_service)
+):
+    """The admin RM page: profile, salons, submitted requests, score history."""
+    return {"success": True, "data": await rm_service.get_admin_overview(rm_id)}
+
+
 @router.put("/{rm_id}", response_model=RMProfileResponse)
 async def update_rm_profile(
     rm_id: UUIDPath,

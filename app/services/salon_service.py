@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from app.utils.location_text import normalize_city_name
 from app.core.database import db_exec
 from app.services.rm_notifications import RMNotifications
+from app.services.activity_log_service import ActivityLogService
 
 # The three flags that together make a salon publicly listed (see get_public_salons).
 LIVE_FLAGS = {"is_active", "is_verified", "registration_fee_paid"}
@@ -311,7 +312,7 @@ class SalonService:
         
         # Collect unique vendor and RM IDs
         vendor_ids = [s.get("vendor_id") for s in salons if s.get("vendor_id")]
-        rm_ids = [s.get("rm_id") for s in salons if s.get("rm_id")]
+        rm_ids = [s.get("assigned_rm") for s in salons if s.get("assigned_rm")]
         
         # Fetch vendor profiles
         vendor_profiles = {}
@@ -335,8 +336,75 @@ class SalonService:
             if salon.get("vendor_id") and salon["vendor_id"] in vendor_profiles:
                 salon["profiles"] = vendor_profiles[salon["vendor_id"]]
             
-            if salon.get("rm_id") and salon["rm_id"] in rm_profiles:
-                salon["rm_profiles"] = rm_profiles[salon["rm_id"]]
+            if salon.get("assigned_rm") in rm_profiles:
+                salon["rm_profiles"] = rm_profiles[salon["assigned_rm"]]
+
+    async def get_admin_overview(self, salon_id: str) -> Dict[str, Any]:
+        """
+        Everything the admin salon page shows: the salon with its owner and RM,
+        the request it was approved from (and the RM who submitted it, who may
+        differ from the RM assigned now), bookings, the owner's product orders
+        and activity.
+        """
+        salon = await self.get_salon(salon_id)
+        await self._enrich_salon_profiles([salon])
+
+        onboarding = None
+        if salon.get("join_request_id"):
+            request_response = await db_exec(self.db.table("vendor_join_requests").select(
+                "id, rm_id, status, request_type, business_type, owner_name, owner_email, owner_phone, "
+                "documents, business_license, created_at, submitted_at, reviewed_at"
+            ).eq("id", salon["join_request_id"]))
+            if request_response.data:
+                onboarding = request_response.data[0]
+                rm_response = await db_exec(self.db.table("rm_profiles").select(
+                    "id, employee_id, profiles(id, full_name, email)"
+                ).eq("id", onboarding["rm_id"]))
+                onboarding["rm"] = (rm_response.data or [None])[0]
+
+        bookings_response = await db_exec(self.db.table("bookings").select(
+            "id, booking_number, customer_id, booking_date, status, total_amount, created_at"
+        ).eq("salon_id", salon_id).order("created_at", desc=True))
+        bookings = bookings_response.data or []
+        recent_bookings = bookings[:20]
+        customer_ids = list({b["customer_id"] for b in recent_bookings})
+        if customer_ids:
+            customers_response = await db_exec(
+                self.db.table("profiles").select("id, full_name").in_("id", customer_ids)
+            )
+            names = {p["id"]: p.get("full_name") for p in customers_response.data or []}
+            for booking in recent_bookings:
+                booking["customer_name"] = names.get(booking["customer_id"])
+
+        orders = []
+        if salon.get("vendor_id"):
+            orders_response = await db_exec(self.db.table("product_orders").select(
+                "id, order_number, status, payment_status, total_amount, created_at, product_order_items(product_name, quantity)"
+            ).eq("user_id", salon["vendor_id"]).order("created_at", desc=True))
+            orders = orders_response.data or []
+
+        activity = await ActivityLogService.get_by_entity("salon", salon_id, limit=30)
+        if onboarding:
+            activity += await ActivityLogService.get_by_entity("vendor_request", onboarding["id"], limit=30)
+        activity.sort(key=lambda log: log.get("created_at") or "", reverse=True)
+
+        booked = [b for b in bookings if b["status"] in ("confirmed", "completed")]
+        paid_orders = [o for o in orders if o.get("payment_status") == "completed"]
+        return {
+            "salon": salon,
+            "onboarding": onboarding,
+            "stats": {
+                "total_bookings": len(bookings),
+                "completed_bookings": sum(b["status"] == "completed" for b in bookings),
+                "cancelled_bookings": sum(b["status"] == "cancelled" for b in bookings),
+                "booking_value": sum(float(b.get("total_amount") or 0) for b in booked),
+                "product_orders": len(paid_orders),
+                "product_spend": sum(float(o.get("total_amount") or 0) for o in paid_orders),
+            },
+            "bookings": recent_bookings,
+            "product_orders": orders,
+            "activity": activity[:30],
+        }
     
     async def get_nearby_salons(self, params: NearbySearchParams) -> List[Dict[str, Any]]:
         """

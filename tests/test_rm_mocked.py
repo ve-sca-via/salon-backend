@@ -821,13 +821,6 @@ def test_admin_update_rm_requires_admin(rm):
 # =====================================================================
 # Regression: orphan admin GETs removed
 # =====================================================================
-def test_removed_admin_get_by_id_is_405(rm):
-    # PUT /admin/rms/{id} still exists -> GET on same path is 405
-    rm.login_admin()
-    r = rm.client.get(f"{ADMIN_RMS}/{uuid.uuid4()}")
-    assert r.status_code == 405, r.text
-
-
 def test_removed_admin_score_history_is_404(rm):
     rm.login_admin()
     r = rm.client.get(f"{ADMIN_RMS}/{uuid.uuid4()}/score-history")
@@ -1057,4 +1050,46 @@ def test_admin_reassign_salons_requires_admin(rm):
     rm_id = rm.seed_rm()
     other = rm.seed_rm()
     r = rm.client.post(f"{ADMIN_RMS}/{rm_id}/reassign-salons", json={"to_rm_id": other})
+    assert r.status_code in (401, 403), r.text
+
+
+# =====================================================================
+# GET /admin/rms/{id}  (admin RM page)
+# =====================================================================
+def test_admin_rm_overview_links_requests_to_salons(rm):
+    rm_id = rm.seed_rm(full_name="Asha")
+    other = rm.seed_rm()
+    approved = rm.seed_vendor_request(rm_id, status="approved", business_name="Kept")
+    moved_away = rm.seed_vendor_request(rm_id, status="approved", business_name="Moved")
+    rm.seed_vendor_request(rm_id, status="pending")
+    rm.seed_vendor_request(rm_id, status="draft")
+    kept = rm.seed_salon(rm_id)
+    kept["join_request_id"] = approved["id"]
+    moved = rm.seed_salon(other)
+    moved["join_request_id"] = moved_away["id"]
+    rm.seed_score(rm_id, points=10)
+    rm.login_admin()
+
+    r = rm.client.get(f"{ADMIN_RMS}/{rm_id}")
+    assert r.status_code == 200, r.text
+    data = r.json()["data"]
+    assert data["rm"]["profiles"]["full_name"] == "Asha"
+    assert [s["id"] for s in data["salons"]] == [kept["id"]]
+    by_name = {req["business_name"]: req for req in data["requests"]}
+    assert by_name["Kept"]["salon_id"] == kept["id"]
+    assert by_name["Moved"]["salon_id"] == moved["id"]
+    assert by_name["Biz"]["salon_id"] is None
+    assert len(data["requests"]) == 3          # the draft is not shown
+    assert len(data["score_history"]) == 1
+
+
+def test_admin_rm_overview_missing_404(rm):
+    rm.login_admin()
+    r = rm.client.get(f"{ADMIN_RMS}/{uuid.uuid4()}")
+    assert r.status_code == 404, r.text
+
+
+def test_admin_rm_overview_requires_admin(rm):
+    rm_id = rm.seed_rm()
+    r = rm.client.get(f"{ADMIN_RMS}/{rm_id}")
     assert r.status_code in (401, 403), r.text

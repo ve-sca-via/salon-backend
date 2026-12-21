@@ -12168,6 +12168,54 @@
       }
     },
     "/api/v1/admin/rms/{rm_id}": {
+      "get": {
+        "description": "The admin RM page: profile, salons, submitted requests, score history.",
+        "operationId": "admin_get_rm_overview",
+        "parameters": [
+          {
+            "description": "Resource UUID",
+            "in": "path",
+            "name": "rm_id",
+            "required": true,
+            "schema": {
+              "description": "Resource UUID",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Rm Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Rm Overview",
+        "tags": [
+          "admin",
+          "admin-rms"
+        ]
+      },
       "put": {
         "description": "Update RM profile (admin only)\n\nUpdates both profile fields (name, phone, email, is_active) and\nRM-specific fields (territories, joining_date, manager_notes).\nemployee_id is system-generated and not editable.",
         "operationId": "update_rm_profile_api_v1_admin_rms__rm_id__put",
@@ -12465,6 +12513,54 @@
           }
         ],
         "summary": "Delete Salon",
+        "tags": [
+          "admin",
+          "admin-salons"
+        ]
+      },
+      "get": {
+        "description": "The admin salon page: salon, onboarding RM, bookings, product orders, activity.",
+        "operationId": "admin_get_salon_overview",
+        "parameters": [
+          {
+            "description": "Resource UUID",
+            "in": "path",
+            "name": "salon_id",
+            "required": true,
+            "schema": {
+              "description": "Resource UUID",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Salon Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Salon Overview",
         "tags": [
           "admin",
           "admin-salons"

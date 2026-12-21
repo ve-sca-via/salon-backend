@@ -35,6 +35,7 @@ from fastapi.testclient import TestClient
 from app.core.config import settings
 from app.core.database import get_db_client
 from app.core.auth import require_admin, TokenData
+from app.services.activity_log_service import ActivityLogService
 
 API = settings.API_PREFIX
 SALONS = f"{API}/salons"
@@ -914,6 +915,60 @@ def test_admin_list_filters(sa):
     assert r.status_code == 200, r.text
     names = [s["business_name"] for s in r.json()["data"]]
     assert names == ["Pending"]
+
+
+def test_admin_list_attaches_assigned_rm(sa):
+    sa.seed_salon(business_name="Onboarded", assigned_rm="rm-1")
+    sa.db.table("rm_profiles").rows.append({"id": "rm-1", "employee_id": "RM0001"})
+    sa.login_admin()
+
+    r = sa.client.get(f"{ADMIN_SALONS}/")
+    assert r.status_code == 200, r.text
+    assert r.json()["data"][0]["rm_profiles"]["employee_id"] == "RM0001"
+
+
+# =====================================================================
+# GET /admin/salons/{salon_id}  (admin salon page)
+# =====================================================================
+@pytest.fixture()
+def no_activity(monkeypatch):
+    async def _logs(entity_type, entity_id, limit=20):
+        return [{"id": f"{entity_type}-log", "action": "x", "created_at": "2026-12-01T00:00:00"}]
+    monkeypatch.setattr(ActivityLogService, "get_by_entity", staticmethod(_logs))
+
+
+def test_admin_salon_overview_connects_rm_orders_and_bookings(sa, no_activity):
+    salon = sa.seed_salon(vendor_id="vendor-1", assigned_rm="rm-2", join_request_id="req-1")
+    sa.db.table("vendor_join_requests").rows.append({"id": "req-1", "rm_id": "rm-1", "status": "approved"})
+    sa.db.table("rm_profiles").rows.extend([{"id": "rm-1", "employee_id": "RM0001"},
+                                            {"id": "rm-2", "employee_id": "RM0002"}])
+    for status, amount in (("completed", 500), ("confirmed", 300), ("cancelled", 900)):
+        sa.db.table("bookings").rows.append({"id": str(uuid.uuid4()), "salon_id": salon["id"], "customer_id": "c-1",
+                                             "status": status, "total_amount": amount, "created_at": "2026-12-01"})
+    sa.db.table("product_orders").rows.extend([
+        {"id": "o-1", "user_id": "vendor-1", "payment_status": "completed", "total_amount": 1200, "created_at": "2026-12-02"},
+        {"id": "o-2", "user_id": "vendor-1", "payment_status": "pending", "total_amount": 99, "created_at": "2026-12-03"},
+        {"id": "o-3", "user_id": "someone-else", "payment_status": "completed", "total_amount": 5, "created_at": "2026-12-03"},
+    ])
+    sa.login_admin()
+
+    r = sa.client.get(f"{ADMIN_SALONS}/{salon['id']}")
+    assert r.status_code == 200, r.text
+    data = r.json()["data"]
+    assert data["onboarding"]["rm"]["employee_id"] == "RM0001"   # who submitted it
+    assert data["salon"]["rm_profiles"]["employee_id"] == "RM0002"  # who has it now
+    assert data["stats"] == {
+        "total_bookings": 3, "completed_bookings": 1, "cancelled_bookings": 1,
+        "booking_value": 800.0, "product_orders": 1, "product_spend": 1200.0,
+    }
+    assert [o["id"] for o in data["product_orders"]] == ["o-2", "o-1"]
+    assert {log["id"] for log in data["activity"]} == {"salon-log", "vendor_request-log"}
+
+
+def test_admin_salon_overview_missing_404(sa, no_activity):
+    sa.login_admin()
+    r = sa.client.get(f"{ADMIN_SALONS}/{uuid.uuid4()}")
+    assert r.status_code == 404, r.text
 
 
 # =====================================================================
