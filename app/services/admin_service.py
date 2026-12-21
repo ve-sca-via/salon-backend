@@ -3,10 +3,10 @@ Admin Service
 Handles admin-specific operations including dashboard statistics and vendor request management
 """
 from typing import List, Optional, Dict, Any
-from datetime import datetime
+from datetime import datetime, timedelta
 import logging
 
-from app.utils.scheduling import now_ist
+from app.utils.scheduling import now_ist, _IST
 
 logger = logging.getLogger(__name__)
 
@@ -130,6 +130,56 @@ class AdminService:
             logger.error(f"Failed to calculate dashboard stats: {str(e)}")
             raise Exception(f"Failed to fetch dashboard stats: {str(e)}")
     
+    async def get_trends(self, days: int) -> List[Dict[str, Any]]:
+        """
+        Per Indian calendar day, oldest first: bookings made, new salons, paid
+        product orders, and revenue counted as in _calculate_revenue (booking
+        fee payments, registration fees and paid product orders).
+        """
+        today = now_ist().date()
+        first = today - timedelta(days=days - 1)
+        since = datetime.combine(first, datetime.min.time(), tzinfo=_IST).isoformat()
+        buckets = {
+            (first + timedelta(days=i)).isoformat(): {
+                "date": (first + timedelta(days=i)).isoformat(),
+                "bookings": 0, "new_salons": 0, "product_orders": 0, "revenue": 0.0,
+            }
+            for i in range(days)
+        }
+
+        def day_of(value):
+            when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            return (when.astimezone(_IST) if when.tzinfo else when).date().isoformat()
+
+        def add(rows, field, amount_key=None, time_key="created_at"):
+            for row in rows or []:
+                bucket = row.get(time_key) and buckets.get(day_of(row[time_key]))
+                if bucket:
+                    bucket[field] += float(row.get(amount_key) or 0) if amount_key else 1
+
+        def rows(table, columns, time_key="created_at", **equals):
+            # PostgREST returns at most 1000 rows per request, so read in pages.
+            found, page = [], 1000
+            while True:
+                query = self.db.table(table).select(columns).gte(time_key, since)
+                for column, value in equals.items():
+                    query = query.eq(column, value)
+                batch = query.order(time_key).range(len(found), len(found) + page - 1).execute().data or []
+                found += batch
+                if len(batch) < page:
+                    return found
+
+        add(rows("bookings", "created_at"), "bookings")
+        add(rows("salons", "created_at"), "new_salons")
+        orders = rows("product_orders", "created_at, total_amount", payment_status="completed")
+        add(orders, "product_orders")
+        add(orders, "revenue", "total_amount")
+        add(rows("payments", "created_at, amount", status="success"), "revenue", "amount")
+        add(rows("vendor_registration_payments", "payment_completed_at, amount", "payment_completed_at", status="success"),
+            "revenue", "amount", "payment_completed_at")
+
+        return list(buckets.values())
+
     async def _calculate_revenue(self) -> Dict[str, float]:
         """
         Calculate total and monthly revenue from completed payments.

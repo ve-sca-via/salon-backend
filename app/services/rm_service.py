@@ -317,6 +317,43 @@ class RMService:
         
         return response.data or []
     
+    async def get_admin_overview(self, rm_id: str) -> Dict[str, Any]:
+        """
+        Everything the admin RM page shows: profile, salons assigned now, every
+        request they submitted (with the salon it became once approved, even if
+        that salon has since moved to another RM) and score history.
+        """
+        profile = await self.get_rm_profile(rm_id)
+        salons = await self.get_rm_salons(rm_id, include_inactive=True, limit=500)
+        requests = [
+            r for r in await self.get_rm_vendor_requests(rm_id, limit=500)
+            if r["status"] != "draft"
+        ]
+
+        salon_by_request = {s["join_request_id"]: s["id"] for s in salons if s.get("join_request_id")}
+        moved = [r["id"] for r in requests if r["status"] == "approved" and r["id"] not in salon_by_request]
+        if moved:
+            response = self.db.table("salons").select("id, join_request_id").in_("join_request_id", moved).execute()
+            salon_by_request.update({s["join_request_id"]: s["id"] for s in response.data or []})
+
+        salon_fields = (
+            "id", "business_name", "city", "state", "salon_type", "is_active",
+            "is_verified", "registration_fee_paid", "created_at",
+        )
+        request_fields = (
+            "id", "business_name", "request_type", "city", "status",
+            "created_at", "submitted_at", "reviewed_at", "rejection_reason",
+        )
+        return {
+            "rm": profile,
+            "salons": [{k: s.get(k) for k in salon_fields} for s in salons],
+            "requests": [
+                {**{k: r.get(k) for k in request_fields}, "salon_id": salon_by_request.get(r["id"])}
+                for r in requests
+            ],
+            "score_history": await self.get_rm_score_history(rm_id, limit=50),
+        }
+
     async def reassign_salons(self, from_rm_id: str, to_rm_id: str) -> int:
         """
         Move every salon assigned to one RM over to another (audit F-24), e.g.

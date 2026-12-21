@@ -906,6 +906,18 @@ def test_admin_list_orders_with_profiles_and_items(od):
     assert by_id[o1["id"]]["profiles"]["full_name"] == "Alice"
     assert len(by_id[o1["id"]]["items"]) == 1
     assert by_id[o2["id"]]["items"] == []
+    assert by_id[o1["id"]]["salon_id"] is None
+
+
+def test_admin_list_orders_links_the_buyers_salon(od):
+    od.seed_profile("u2", role="regular_buyer", full_name="Bob")
+    order = od.seed_order("u2")
+    od.db.table("salons").rows.append({"id": "salon-9", "vendor_id": "u2"})
+    od.login_admin()
+
+    r = od.client.get(f"{ADMIN_ORDERS}/")
+    assert r.status_code == 200, r.text
+    assert {o["id"]: o for o in r.json()}[order["id"]]["salon_id"] == "salon-9"
 
 
 def test_admin_list_requires_admin(od):

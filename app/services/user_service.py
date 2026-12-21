@@ -374,6 +374,15 @@ class UserService:
                 query = query.eq("is_active", is_active)
 
             response = query.order("created_at", desc=True).range(offset, offset + limit).execute()
+            users = response.data or []
+
+            # The salon a vendor or business buyer owns, for the admin link.
+            owner_ids = [u["id"] for u in users if u.get("user_role") in ("vendor", "regular_buyer")]
+            if owner_ids:
+                salons = self.db.table("salons").select("id, vendor_id").in_("vendor_id", owner_ids).execute()
+                salon_by_owner = {s["vendor_id"]: s["id"] for s in salons.data or []}
+                for user in users:
+                    user["salon_id"] = salon_by_owner.get(user["id"])
 
             logger.info(
                 f"Admin users query - Page: {page}, Total: {response.count}, "
@@ -381,7 +390,7 @@ class UserService:
             )
             return {
                 "success": True,
-                "data": response.data or [],
+                "data": users,
                 "total": response.count or 0,
                 "page": page,
                 "limit": limit,
