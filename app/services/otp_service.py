@@ -81,6 +81,67 @@ class OTPService:
         logger.warning("[OTP DEV MODE] Incorrect OTP for verificationId: %s", verification_id)
         return False
 
+    # =====================================================
+    # MSG91 (OTP Widget API)
+    # =====================================================
+    @classmethod
+    async def _msg91_post(cls, path: str, body: Dict[str, str]) -> Dict[str, object]:
+        if not settings.MSG91_AUTHKEY or not settings.MSG91_WIDGET_ID:
+            logger.error("OTP_PROVIDER is msg91 but MSG91_AUTHKEY / MSG91_WIDGET_ID are not set.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="OTP service is not configured. Please contact support."
+            )
+        try:
+            async with httpx.AsyncClient(timeout=cls.HTTP_TIMEOUT) as client:
+                response = await client.post(
+                    f"https://api.msg91.com/api/v5/widget/{path}",
+                    json={"widgetId": settings.MSG91_WIDGET_ID, **body},
+                    headers={"authkey": settings.MSG91_AUTHKEY},
+                )
+            # MSG91 reports most errors as HTTP 200 with type "error", so read the body either way.
+            data = response.json()
+        except (httpx.RequestError, ValueError) as e:
+            logger.error("MSG91 %s request failed: %s", path, e)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Unable to reach the OTP service. Please try again."
+            )
+        if response.status_code == 429:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many OTP requests. Please try again after some time."
+            )
+        return data
+
+    @classmethod
+    async def _msg91_send_otp(cls, clean_phone: str, country_code: str) -> Dict[str, object]:
+        logger.info(f"Sending OTP via MSG91 to phone: +{country_code}{clean_phone[-4:]}")
+        data = await cls._msg91_post("sendOtp", {"identifier": f"{country_code}{clean_phone}"})
+        req_id = data.get("message")
+        if data.get("type") != "success" or not req_id:
+            logger.error("MSG91 send OTP failed: %s", data)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Failed to send OTP. Please try again."
+            )
+        logger.info("OTP accepted by MSG91. reqId=%s", req_id)
+        return {
+            "verification_id": str(req_id),
+            "expires_in": settings.MESSAGECENTRAL_OTP_EXPIRY_SECONDS,
+            "phone": f"+{country_code}{'*' * (len(clean_phone) - 4)}{clean_phone[-4:]}",
+        }
+
+    @classmethod
+    async def _msg91_verify_otp(cls, verification_id: str, otp_code: str) -> bool:
+        data = await cls._msg91_post("verifyOtp", {"reqId": verification_id, "otp": otp_code})
+        if data.get("type") == "success":
+            logger.info("OTP verified via MSG91 for reqId: %s", verification_id)
+            return True
+        # Wrong (705), already used (703) and expired codes all land here.
+        logger.warning("MSG91 OTP verification failed for reqId %s: %s", verification_id, data)
+        return False
+
     @classmethod
     async def _get_auth_token(cls) -> str:
         """
@@ -241,6 +302,8 @@ class OTPService:
         # Dev mode: generate + log the OTP locally instead of calling MessageCentral.
         if settings.otp_dev_enabled:
             return cls._dev_send_otp(clean_phone, country_code)
+        if settings.OTP_PROVIDER == "msg91":
+            return await cls._msg91_send_otp(clean_phone, country_code)
 
         try:
             logger.info(f"Sending OTP to phone: +{country_code}{clean_phone[-4:]}")  # Log last 4 digits only
@@ -357,6 +420,8 @@ class OTPService:
         # Dev mode: verify against the locally stored OTP.
         if settings.otp_dev_enabled:
             return cls._dev_verify_otp(verification_id, otp_code)
+        if settings.OTP_PROVIDER == "msg91":
+            return await cls._msg91_verify_otp(verification_id, otp_code)
 
         try:
             logger.info(f"Verifying OTP for verificationId: {verification_id}")
