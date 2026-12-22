@@ -209,6 +209,12 @@ class Settings(BaseSettings):
     MESSAGECENTRAL_OTP_LENGTH: int
     MESSAGECENTRAL_OTP_EXPIRY_SECONDS: int
 
+    # "messagecentral" or "msg91". MSG91 uses its OTP Widget API (no DLT needed);
+    # the widget itself must be set to SMS only, 6 digits, captcha + invisible OTP off.
+    OTP_PROVIDER: str = "messagecentral"
+    MSG91_AUTHKEY: str = ""
+    MSG91_WIDGET_ID: str = ""
+
     # When true (and not in production), OTPs are generated + verified locally
     # and printed to the server log instead of being sent via MessageCentral.
     # Lets you test phone login/signup without spending SMS credits.
