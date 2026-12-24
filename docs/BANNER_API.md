@@ -3,7 +3,7 @@ title: Home banner (carousel) API
 area: backend
 type: reference
 status: current
-updated: 2026-11-12
+updated: 2026-12-25
 read_when: Changing the home-screen hero carousel — admin banner management, the public banner feed, or how web/mobile render it.
 related:
   - backend/docs/BLOG.md
@@ -22,8 +22,8 @@ Wired in all three clients: admin panel (management), Next web app and mobile (d
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| `GET`    | `/api/v1/banners`                       | **Public** | List active, in-window banners for the carousel (ordered) |
-| `GET`    | `/api/v1/banners/admin/all`             | Bearer (admin) | List ALL banners incl. inactive (management) |
+| `GET`    | `/api/v1/banners`                       | **Public** | List active, in-window banners for one placement and the caller's audience (ordered) |
+| `GET`    | `/api/v1/banners/admin/all`             | Bearer (admin) | List ALL banners incl. inactive (management), optional `?placement=` |
 | `POST`   | `/api/v1/banners`                       | Bearer (admin) | Create a banner |
 | `PUT`    | `/api/v1/banners/reorder`               | Bearer (admin) | Bulk-update display order |
 | `PUT`    | `/api/v1/banners/{banner_id}`           | Bearer (admin) | Update a banner |
@@ -54,6 +54,8 @@ New table `banners` (migration `supabase/migrations/20260614000000_create_banner
 | `is_active` | `boolean` NOT NULL default `true` | Soft on/off without deleting |
 | `starts_at` | `timestamptz` | Optional schedule-window start (NULL = always) |
 | `ends_at` | `timestamptz` | Optional schedule-window end (NULL = never expires) |
+| `placement` | `text` NOT NULL default `'home'` | `home` (home carousel) or `shop` (shop page, served by `GET /shop/home` too) |
+| `audience` | `text` NOT NULL default `'all'` | `all`, `retail` (customers and visitors) or `b2b` (vendors and regular buyers) |
 | `created_at` | `timestamptz` | default `now()` |
 | `updated_at` | `timestamptz` | auto-updated by trigger |
 
@@ -68,10 +70,12 @@ New table `banners` (migration `supabase/migrations/20260614000000_create_banner
 ### 1. List banners (public carousel feed)
 
 ```
-GET /api/v1/banners
+GET /api/v1/banners?placement=home
 ```
 
-No auth. Returns only **active** banners currently **within their schedule window**, ordered by `sort_order`.
+No auth needed. Returns only **active** banners currently **within their schedule window**, ordered by `sort_order`.
+`placement` defaults to `home`, so clients that don't send it get the home carousel. A token is optional:
+B2B callers (vendor, regular_buyer) get `all` + `b2b` banners, everyone else `all` + `retail`.
 
 **200 OK**
 ```json

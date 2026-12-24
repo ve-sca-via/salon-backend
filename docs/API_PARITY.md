@@ -130,18 +130,18 @@ A feature touching the API is done when every box that applies is ticked:
 
 <!-- BEGIN GENERATED: api_parity_report.py -->
 
-_Generated 2026-12-21 18:04 UTC by `scripts/api_parity_report.py` - do not edit by hand (everything between the GENERATED markers is overwritten on each run)._
+_Generated 2026-12-24 19:03 UTC by `scripts/api_parity_report.py` - do not edit by hand (everything between the GENERATED markers is overwritten on each run)._
 
 Scanned: **Web (Next)** `salon_management_next`; **Admin panel** `salon-admin-panel`; **Customer app** `lubist_mobile_application`; **Partner app** `lubist_vendor_application`
 
 ## Headline
 
-- Endpoints in contract: **213** (method + path)
+- Endpoints in contract: **226** (method + path)
 - Used by Web (Next): **101**
 - Used by Admin panel: **97**
 - Used by Customer app: **76**
 - Used by Partner app: **60**
-- Used by no client (excl. infra): **5**
+- Used by no client (excl. infra): **18**
 - Client calls with no matching endpoint/method (stale): **1**
 - Helper calls whose path could not be resolved statically: **0**
 - API references in dead files (imported by nothing; not counted as usage): **0**
@@ -215,17 +215,28 @@ _none_
 | `POST /product-orders/verify` | product-orders | authenticated | Web (Next), Customer app, Partner app |
 | `GET /product-orders/{order_id}` | product-orders | authenticated | Web (Next), Customer app, Partner app |
 
-### Admin endpoints not used by the admin panel (1)
+### Admin endpoints not used by the admin panel (12)
 
 | Endpoint | Feature | Role | Used by |
 |---|---|---|---|
 | `POST /admin/service-categories/reorder` | admin | admin | - |
+| `GET /shop/admin/categories` | shop | admin | - |
+| `POST /shop/admin/categories` | shop | admin | - |
+| `PUT /shop/admin/categories/reorder` | shop | admin | - |
+| `DELETE /shop/admin/categories/{category_id}` | shop | admin | - |
+| `PUT /shop/admin/categories/{category_id}` | shop | admin | - |
+| `GET /shop/admin/collections` | shop | admin | - |
+| `POST /shop/admin/collections` | shop | admin | - |
+| `PUT /shop/admin/collections/reorder` | shop | admin | - |
+| `DELETE /shop/admin/collections/{collection_id}` | shop | admin | - |
+| `PUT /shop/admin/collections/{collection_id}` | shop | admin | - |
+| `PUT /shop/admin/collections/{collection_id}/items` | shop | admin | - |
 
 ### Admin endpoints called from non-admin clients (0)
 
 _none_
 
-### Endpoints used by no client (excl. infra) (5)
+### Endpoints used by no client (excl. infra) (18)
 
 | Endpoint | Feature | Role | Used by |
 |---|---|---|---|
@@ -234,6 +245,19 @@ _none_
 | `POST /vendors/process-payment` | Vendor Management | vendor | - |
 | `POST /admin/service-categories/reorder` | admin | admin | - |
 | `POST /notifications/inbox/{inbox_id}/read` | notifications | authenticated | - |
+| `GET /products/facets` | products | public (optional auth) | - |
+| `GET /shop/admin/categories` | shop | admin | - |
+| `POST /shop/admin/categories` | shop | admin | - |
+| `PUT /shop/admin/categories/reorder` | shop | admin | - |
+| `DELETE /shop/admin/categories/{category_id}` | shop | admin | - |
+| `PUT /shop/admin/categories/{category_id}` | shop | admin | - |
+| `GET /shop/admin/collections` | shop | admin | - |
+| `POST /shop/admin/collections` | shop | admin | - |
+| `PUT /shop/admin/collections/reorder` | shop | admin | - |
+| `DELETE /shop/admin/collections/{collection_id}` | shop | admin | - |
+| `PUT /shop/admin/collections/{collection_id}` | shop | admin | - |
+| `PUT /shop/admin/collections/{collection_id}/items` | shop | admin | - |
+| `GET /shop/home` | shop | public (optional auth) | - |
 
 ## Stale client calls (no matching backend endpoint)
 
@@ -271,8 +295,9 @@ Counts are endpoints in the tag used by each client.
 | location | 3 | 3 | 0 | 3 | 1 | 0 |
 | notifications | 19 | 0 | 10 | 8 | 2 | 1 |
 | product-orders | 7 | 7 | 0 | 7 | 7 | 0 |
-| products | 9 | 4 | 5 | 5 | 5 | 0 |
+| products | 10 | 4 | 5 | 5 | 5 | 1 |
 | salons | 11 | 11 | 0 | 8 | 0 | 0 |
+| shop | 12 | 0 | 0 | 0 | 0 | 12 |
 
 ## Endpoint matrix
 
@@ -488,7 +513,7 @@ Counts are endpoints in the tag used by each client.
 
 | Endpoint | Role | Audience | Web (Next) | Admin panel | Customer app | Partner app |
 |---|---|---|---|---|---|---|
-| `GET /banners` | public | public | Y |  | Y |  |
+| `GET /banners` | public (optional auth) | public | Y |  | Y |  |
 | `POST /banners` | admin | admin |  | Y |  |  |
 | `GET /banners/admin/all` | admin | admin |  | Y |  |  |
 | `PUT /banners/reorder` | admin | admin |  | Y |  |  |
@@ -569,6 +594,7 @@ Counts are endpoints in the tag used by each client.
 | `POST /products` | admin | admin |  | Y |  |  |
 | `GET /products/admin/all` | admin | admin |  | Y |  |  |
 | `GET /products/categories` | public | public | Y | Y | Y | Y |
+| `GET /products/facets` | public (optional auth) | public |  |  |  |  |
 | `GET /products/slug/{slug}` | public (optional auth) | public | Y |  | Y | Y |
 | `DELETE /products/{product_id}` | admin | admin |  | Y |  |  |
 | `GET /products/{product_id}` | public (optional auth) (in-body check: admin) | public |  |  | Y | Y |
@@ -590,6 +616,23 @@ Counts are endpoints in the tag used by each client.
 | `GET /salons/{salon_id}/related` | public | public | Y |  | Y |  |
 | `GET /salons/{salon_id}/reviews` | public | public | Y |  | Y |  |
 | `GET /salons/{salon_id}/services` | public | public | Y |  | Y |  |
+
+### shop
+
+| Endpoint | Role | Audience | Web (Next) | Admin panel | Customer app | Partner app |
+|---|---|---|---|---|---|---|
+| `GET /shop/admin/categories` | admin | admin |  |  |  |  |
+| `POST /shop/admin/categories` | admin | admin |  |  |  |  |
+| `PUT /shop/admin/categories/reorder` | admin | admin |  |  |  |  |
+| `DELETE /shop/admin/categories/{category_id}` | admin | admin |  |  |  |  |
+| `PUT /shop/admin/categories/{category_id}` | admin | admin |  |  |  |  |
+| `GET /shop/admin/collections` | admin | admin |  |  |  |  |
+| `POST /shop/admin/collections` | admin | admin |  |  |  |  |
+| `PUT /shop/admin/collections/reorder` | admin | admin |  |  |  |  |
+| `DELETE /shop/admin/collections/{collection_id}` | admin | admin |  |  |  |  |
+| `PUT /shop/admin/collections/{collection_id}` | admin | admin |  |  |  |  |
+| `PUT /shop/admin/collections/{collection_id}/items` | admin | admin |  |  |  |  |
+| `GET /shop/home` | public (optional auth) | public |  |  |  |  |
 
 ## Unresolved dynamic calls
 

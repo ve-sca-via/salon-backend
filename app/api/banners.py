@@ -2,7 +2,7 @@
 Banner API Endpoints
 
 Public endpoints:
-    GET  /banners               — Active, in-window banners for the home carousel (ordered)
+    GET  /banners               — Active, in-window banners for one placement (home by default)
 
 Admin endpoints (require_admin):
     GET    /banners/admin/all   — List all banners (including inactive)
@@ -14,13 +14,16 @@ Admin endpoints (require_admin):
 IMPORTANT: Static path segments (/admin, /reorder) MUST be defined before the
 catch-all /{banner_id} routes to avoid incorrect route matching.
 """
+from typing import Optional
+
 from fastapi import APIRouter, Depends, Query
 from supabase import Client
 
 from app.core.database import get_db_client
-from app.core.validators import UUIDPath
-from app.core.auth import require_admin, TokenData
+from app.core.validators import UUIDPath, BannerPlacement, BannerPlacementFilter
+from app.core.auth import require_admin, get_optional_user, TokenData
 from app.services.banner_service import BannerService
+from app.services.product_service import audience_for
 from app.schemas.request.banner import BannerCreate, BannerUpdate, BannerReorder
 from app.schemas.response.banner import (
     BannerListResponse,
@@ -46,16 +49,22 @@ def get_banner_service(db: Client = Depends(get_db_client)) -> BannerService:
 
 @router.get("", response_model=BannerListResponse)
 async def list_banners(
+    placement: BannerPlacement = Query("home", description="home (app/web home carousel) or shop"),
+    current_user: Optional[TokenData] = Depends(get_optional_user),
     banner_service: BannerService = Depends(get_banner_service),
 ):
     """
-    List active home-carousel banners.
+    List active carousel banners for one placement.
 
     **Public endpoint** — no auth required (the home screen loads this for
     anonymous users). Returns only active banners currently within their
-    schedule window, ordered by `sort_order` ascending.
+    schedule window and meant for the caller (everyone, retail or B2B),
+    ordered by `sort_order` ascending.
     """
-    banners = await banner_service.list_banners(include_inactive=False)
+    banners = await banner_service.list_banners(
+        placement=placement,
+        audience=audience_for(current_user.user_role if current_user else None),
+    )
     return {"success": True, "banners": banners, "count": len(banners)}
 
 
@@ -65,6 +74,7 @@ async def list_banners(
 
 @router.get("/admin/all", response_model=BannerListResponse)
 async def admin_list_all_banners(
+    placement: BannerPlacementFilter = Query(None, description="Only banners for this placement"),
     current_user: TokenData = Depends(require_admin),
     banner_service: BannerService = Depends(get_banner_service),
 ):
@@ -73,7 +83,7 @@ async def admin_list_all_banners(
 
     **Admin only** — for the banner management panel.
     """
-    banners = await banner_service.list_banners(include_inactive=True)
+    banners = await banner_service.list_banners(include_inactive=True, placement=placement)
     return {"success": True, "banners": banners, "count": len(banners)}
 
 

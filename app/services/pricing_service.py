@@ -15,7 +15,7 @@ Responsibilities:
 Centralising this also fixes the historical gap where salon-promo min/max limits
 were never enforced at checkout — coupon limits and caps now live in one place.
 """
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 import logging
 
 from decimal import Decimal
@@ -62,6 +62,32 @@ def _discount(base: Any, discount_type: str, value: Any, cap: Any) -> Decimal:
     if cap is not None:
         amount = min(amount, dec(cap))
     return quantize(max(amount, Decimal("0")))
+
+
+def best_product_offer(unit_price: Any, coupons: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """
+    The advertised coupon that takes the most off one unit, as
+    {code, final_price}, or None.
+
+    `final_price` is what compute_product_order_pricing() and create_order()
+    would charge for a one-unit cart at this price with that code, so the
+    "Get it for ₹X" shown on a product is never a number checkout won't honour.
+    A coupon whose min_order_amount one unit doesn't reach is skipped.
+    """
+    subtotal = quantize(unit_price)
+    best: Optional[Tuple[Decimal, str]] = None
+    for coupon in coupons:
+        min_order = coupon.get("min_order_amount")
+        if min_order is not None and subtotal < dec(min_order):
+            continue
+        off = _discount(subtotal, coupon["discount_type"], coupon["discount_value"], coupon.get("max_discount_cap"))
+        if off > 0 and (best is None or off > best[0]):
+            best = (off, coupon["code"])
+    if best is None:
+        return None
+    # create_order() raises a total under ₹1 to ₹1, Razorpay's minimum.
+    final_price = max(quantize(subtotal - best[0]), Decimal("1.00"))
+    return {"code": best[1], "final_price": money(final_price)}
 
 
 class PricingService:

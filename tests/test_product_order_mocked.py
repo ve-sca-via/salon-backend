@@ -81,6 +81,10 @@ class _Query:
         self._filters.append(("in", col, list(vals)))
         return self
 
+    def like(self, col, pattern):
+        self._filters.append(("like", col, pattern))
+        return self
+
     def order(self, col, desc=False):
         self._order.append((col, desc))
         return self
@@ -105,6 +109,8 @@ class _Query:
             if op == "neq" and rv == v:
                 return False
             if op == "in" and rv not in v:
+                return False
+            if op == "like" and not str(rv or "").startswith(v.rstrip("%")):
                 return False
         return True
 

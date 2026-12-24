@@ -367,19 +367,28 @@ class CouponService:
 
         return available
 
-    async def list_available_product_coupons(self, customer_id: str) -> List[Dict[str, Any]]:
+    async def list_available_product_coupons(
+        self, customer_id: Optional[str], shop_only: bool = False
+    ) -> List[Dict[str, Any]]:
         """
         Platform coupons flagged for product orders that this customer can
         currently use (the product checkout page's "available offers" list).
         Always platform-wide — products have no vendor/salon context.
+
+        `shop_only` keeps the coupons an admin chose to advertise in the shop.
+        With no `customer_id` (an anonymous shopper) the per-user limit and
+        first-time checks are skipped: checkout runs them once they log in.
         """
         now = datetime.now(timezone.utc)
-        resp = await db_exec(
+        query = (
             self.db.table("coupons").select("*")
             .eq("is_active", True)
             .eq("scope", "platform")
             .eq("applies_to", "product")
         )
+        if shop_only:
+            query = query.eq("show_in_shop", True)
+        resp = await db_exec(query)
         candidates: List[Dict[str, Any]] = []
         for coupon in (resp.data or []):
             valid_from = _parse_dt(coupon.get("valid_from"))
@@ -395,6 +404,8 @@ class CouponService:
 
         if not candidates:
             return []
+        if customer_id is None:
+            return [self._to_public_coupon(c) for c in candidates]
 
         coupon_ids = [c["id"] for c in candidates]
         used_by_user: Dict[str, int] = {}
@@ -640,6 +651,11 @@ class CouponService:
         clean = {k: v for k, v in updates.items() if v is not None}
         if not clean:
             return existing
+        if clean.get("show_in_shop") and existing.get("applies_to") != "product":
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Only product coupons can be shown in the shop.",
+            )
         resp = await db_exec(self.db.table("coupons").update(clean).eq("id", coupon_id))
         return resp.data[0] if resp.data else existing
 

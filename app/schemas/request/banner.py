@@ -7,7 +7,7 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.core.validators import UUIDStr
+from app.core.validators import Audience, BannerPlacement, UUIDStr
 from .base import PartialUpdateModel
 
 
@@ -20,6 +20,8 @@ class BannerCreate(BaseModel):
     is_active: bool = Field(default=True, description="Whether the banner is shown in the app")
     starts_at: Optional[datetime] = Field(None, description="Optional schedule window start (UTC)")
     ends_at: Optional[datetime] = Field(None, description="Optional schedule window end (UTC)")
+    placement: BannerPlacement = Field(default="home", description="Home-screen carousel or the shop page")
+    audience: Audience = Field(default="all", description="Who sees it: everyone, retail customers or B2B buyers")
 
     @model_validator(mode="after")
     def validate_window(self):
@@ -37,6 +39,8 @@ class BannerUpdate(PartialUpdateModel):
     is_active: Optional[bool] = None
     starts_at: Optional[datetime] = None
     ends_at: Optional[datetime] = None
+    placement: Optional[BannerPlacement] = None
+    audience: Optional[Audience] = None
 
     @model_validator(mode="after")
     def validate_window(self):

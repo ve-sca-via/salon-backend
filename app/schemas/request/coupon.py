@@ -101,6 +101,16 @@ class AdminCouponCreate(CouponBase):
     scope: str = Field("platform", pattern="^(platform|vendor)$")
     salon_id: BlankableUUIDStr = Field(None, description="Required when scope='vendor'")
     funded_by: str = Field("platform", pattern="^(platform|vendor)$")
+    show_in_shop: bool = Field(
+        False, description="Advertise this product coupon in the shop. Hidden codes still work at checkout."
+    )
+
+    @field_validator("show_in_shop")
+    @classmethod
+    def _show_in_shop_product_only(cls, v, info):
+        if v and info.data.get("applies_to") != "product":
+            raise ValueError("Only product coupons can be shown in the shop.")
+        return v
 
     @field_validator("salon_id")
     @classmethod
@@ -127,6 +137,7 @@ class CouponUpdate(PartialUpdateModel):
     usage_limit_per_user: Optional[int] = Field(None, ge=0)
     valid_until: Optional[str] = None
     is_active: Optional[bool] = None
+    show_in_shop: Optional[bool] = None
 
     @field_validator("valid_until")
     @classmethod

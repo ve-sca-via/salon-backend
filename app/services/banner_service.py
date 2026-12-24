@@ -16,9 +16,9 @@ from app.core.database import db_exec
 logger = logging.getLogger(__name__)
 
 
-def _is_in_window(banner: Dict[str, Any], now: datetime) -> bool:
+def is_in_window(banner: Dict[str, Any], now: datetime) -> bool:
     """
-    Whether a banner is currently within its optional schedule window.
+    Whether a banner (or collection) is currently within its optional schedule window.
 
     starts_at/ends_at are optional; a missing bound means "no bound on that side".
     Stored as ISO strings by PostgREST — parsed leniently, and any unparseable
@@ -52,18 +52,28 @@ class BannerService:
     # READ
     # =====================================================
 
-    async def list_banners(self, include_inactive: bool = False) -> List[Dict[str, Any]]:
+    async def list_banners(
+        self,
+        include_inactive: bool = False,
+        placement: Optional[str] = None,
+        audience: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
         """
         List banners ordered by sort_order (then newest first as a tiebreak).
 
         Public callers get only active banners that are currently within their
         schedule window. Admin callers (include_inactive=True) get everything,
-        unfiltered by window, for management.
+        unfiltered by window, for management. `audience` is the caller's own
+        ("retail" or "b2b"): banners for everyone are always included.
         """
         try:
             query = self.db.table("banners").select("*")
             if not include_inactive:
                 query = query.eq("is_active", True)
+            if placement:
+                query = query.eq("placement", placement)
+            if audience:
+                query = query.in_("audience", ["all", audience])
 
             # Primary sort by sort_order asc; created_at desc breaks ties.
             query = query.order("sort_order", desc=False).order("created_at", desc=True)
@@ -72,7 +82,7 @@ class BannerService:
 
             if not include_inactive:
                 now = datetime.now(timezone.utc)
-                banners = [b for b in banners if _is_in_window(b, now)]
+                banners = [b for b in banners if is_in_window(b, now)]
 
             logger.info(f"Listed {len(banners)} banners (include_inactive={include_inactive})")
             return banners
