@@ -159,8 +159,8 @@ AS $$
     WITH filtered AS (
         SELECT p.*,
                public.shop_unit_price(p, p_b2b) AS _price,
-               CASE WHEN p_b2b AND p.b2b_discount_price IS NOT NULL
-                    THEN p.b2b_discount_percentage ELSE p.discount_percentage END AS _pct
+               -- From prices, not the stored *_percentage columns, which admins often leave blank.
+               (p.price - public.shop_unit_price(p, p_b2b)) / NULLIF(p.price, 0) AS _pct
         FROM public.products p
         WHERE p.is_active
           AND (p_category IS NULL OR p.category = p_category)

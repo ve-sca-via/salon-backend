@@ -1,0 +1,741 @@
+{
+  "categories": [
+    {
+      "name": "Hair Care",
+      "image_url": "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139936/lubist-demo/shop/products/4064666594040.jpg"
+    },
+    {
+      "name": "Hair Styling",
+      "image_url": "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139945/lubist-demo/shop/products/8005610587530.jpg"
+    },
+    {
+      "name": "Hair Colour",
+      "image_url": "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139946/lubist-demo/shop/products/3178040678880.jpg"
+    },
+    {
+      "name": "Skin Care",
+      "image_url": "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139949/lubist-demo/shop/products/8901138511784.jpg"
+    },
+    {
+      "name": "Sun Care",
+      "image_url": "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139950/lubist-demo/shop/products/8904417305258.jpg"
+    },
+    {
+      "name": "Body Care",
+      "image_url": "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139951/lubist-demo/shop/products/8904352004650.jpg"
+    }
+  ],
+  "products": [
+    {
+      "slug": "matrix-total-results-a-curl-can-dream-shampoo",
+      "sku": "DEMO-0884486462404",
+      "name": "Matrix Total Results A Curl Can Dream Shampoo",
+      "brand": "Matrix",
+      "category": "Hair Care",
+      "weight": "300 ml",
+      "price": 1100,
+      "discount_price": 935,
+      "b2b_discount_price": 780,
+      "stock_quantity": 48,
+      "is_featured": true,
+      "badge_label": null,
+      "short_description": "Gentle cleansing shampoo for curly and coily hair.",
+      "description": "Gentle cleansing shampoo for curly and coily hair. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 0884486462404.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139933/lubist-demo/shop/products/0884486462404.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/0884486462404"
+    },
+    {
+      "slug": "matrix-bond-ultim8-sealing-treatment",
+      "sku": "DEMO-0884486312983",
+      "name": "Matrix Bond Ultim8 Sealing Treatment",
+      "brand": "Matrix",
+      "category": "Hair Care",
+      "weight": "150 ml",
+      "price": 1650,
+      "discount_price": null,
+      "b2b_discount_price": 1250,
+      "stock_quantity": 22,
+      "is_featured": false,
+      "badge_label": "Pro range",
+      "short_description": "Post-colour bond care treatment used in salons.",
+      "description": "Post-colour bond care treatment used in salons. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 0884486312983.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139934/lubist-demo/shop/products/0884486312983.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/0884486312983"
+    },
+    {
+      "slug": "matrix-mega-smooth-sulfate-free-shampoo",
+      "sku": "DEMO-8901526657070",
+      "name": "Matrix Mega Smooth Sulfate-Free Shampoo",
+      "brand": "Matrix",
+      "category": "Hair Care",
+      "weight": "200 ml",
+      "price": 750,
+      "discount_price": 640,
+      "b2b_discount_price": 520,
+      "stock_quantity": 60,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Sulfate-free shampoo for frizzy, unmanageable hair.",
+      "description": "Sulfate-free shampoo for frizzy, unmanageable hair. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8901526657070.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139934/lubist-demo/shop/products/8901526657070.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8901526657070"
+    },
+    {
+      "slug": "matrix-total-results-miracle-creator",
+      "sku": "DEMO-0884486465825",
+      "name": "Matrix Total Results Miracle Creator",
+      "brand": "Matrix",
+      "category": "Hair Care",
+      "weight": "190 ml",
+      "price": 1350,
+      "discount_price": 1150,
+      "b2b_discount_price": 950,
+      "stock_quantity": 35,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Multi-benefit leave-in treatment spray.",
+      "description": "Multi-benefit leave-in treatment spray. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 0884486465825.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139935/lubist-demo/shop/products/0884486465825.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/0884486465825"
+    },
+    {
+      "slug": "matrix-so-silver-shampoo",
+      "sku": "DEMO-3474630741713",
+      "name": "Matrix So Silver Shampoo",
+      "brand": "Matrix",
+      "category": "Hair Care",
+      "weight": "300 ml",
+      "price": 1100,
+      "discount_price": null,
+      "b2b_discount_price": 820,
+      "stock_quantity": 40,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Purple shampoo that tones blonde and silver hair.",
+      "description": "Purple shampoo that tones blonde and silver hair. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 3474630741713.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139936/lubist-demo/shop/products/3474630741713.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/3474630741713"
+    },
+    {
+      "slug": "wella-professionals-ultimate-repair-mask",
+      "sku": "DEMO-4064666594040",
+      "name": "Wella Professionals Ultimate Repair Mask",
+      "brand": "Wella Professionals",
+      "category": "Hair Care",
+      "weight": "500 ml",
+      "price": 4950,
+      "discount_price": 4450,
+      "b2b_discount_price": 3600,
+      "stock_quantity": 18,
+      "is_featured": true,
+      "badge_label": "Salon favourite",
+      "short_description": "Deep repair mask for damaged hair, salon size.",
+      "description": "Deep repair mask for damaged hair, salon size. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 4064666594040.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139936/lubist-demo/shop/products/4064666594040.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/4064666594040"
+    },
+    {
+      "slug": "wella-professionals-invigo-nutri-enrich-shampoo",
+      "sku": "DEMO-4064666301945",
+      "name": "Wella Professionals Invigo Nutri-Enrich Shampoo",
+      "brand": "Wella Professionals",
+      "category": "Hair Care",
+      "weight": "300 ml",
+      "price": 1350,
+      "discount_price": 1150,
+      "b2b_discount_price": 900,
+      "stock_quantity": 50,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Nourishing shampoo for dry and stressed hair.",
+      "description": "Nourishing shampoo for dry and stressed hair. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 4064666301945.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139937/lubist-demo/shop/products/4064666301945.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/4064666301945"
+    },
+    {
+      "slug": "wella-professionals-oil-reflections-conditioner",
+      "sku": "DEMO-4015400792710",
+      "name": "Wella Professionals Oil Reflections Conditioner",
+      "brand": "Wella Professionals",
+      "category": "Hair Care",
+      "weight": "200 ml",
+      "price": 1300,
+      "discount_price": null,
+      "b2b_discount_price": 950,
+      "stock_quantity": 30,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Light conditioner for smooth, shiny hair.",
+      "description": "Light conditioner for smooth, shiny hair. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 4015400792710.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139937/lubist-demo/shop/products/4015400792710.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/4015400792710"
+    },
+    {
+      "slug": "wella-professionals-elements-renewing-shampoo",
+      "sku": "DEMO-4064666583723",
+      "name": "Wella Professionals Elements Renewing Shampoo",
+      "brand": "Wella Professionals",
+      "category": "Hair Care",
+      "weight": "250 ml",
+      "price": 1500,
+      "discount_price": 1275,
+      "b2b_discount_price": 1050,
+      "stock_quantity": 0,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Renewing shampoo for all hair types.",
+      "description": "Renewing shampoo for all hair types. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 4064666583723.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139939/lubist-demo/shop/products/4064666583723.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/4064666583723"
+    },
+    {
+      "slug": "wella-professionals-fusion-intense-repair-mask",
+      "sku": "DEMO-3614226771643",
+      "name": "Wella Professionals Fusion Intense Repair Mask",
+      "brand": "Wella Professionals",
+      "category": "Hair Care",
+      "weight": "150 ml",
+      "price": 2100,
+      "discount_price": 1890,
+      "b2b_discount_price": 1500,
+      "stock_quantity": 26,
+      "is_featured": false,
+      "badge_label": "New",
+      "short_description": "Intense repair mask for damaged hair.",
+      "description": "Intense repair mask for damaged hair. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 3614226771643.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139939/lubist-demo/shop/products/3614226771643.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/3614226771643"
+    },
+    {
+      "slug": "schwarzkopf-gliss-ultimate-repair-shampoo",
+      "sku": "DEMO-5410091712365",
+      "name": "Schwarzkopf Gliss Ultimate Repair Shampoo",
+      "brand": "Schwarzkopf",
+      "category": "Hair Care",
+      "weight": "250 ml",
+      "price": 449,
+      "discount_price": 382,
+      "b2b_discount_price": null,
+      "stock_quantity": 90,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Repair shampoo for damaged and dry hair.",
+      "description": "Repair shampoo for damaged and dry hair. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 5410091712365.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139940/lubist-demo/shop/products/5410091712365.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/5410091712365"
+    },
+    {
+      "slug": "mamaearth-onion-hair-fall-control-shampoo",
+      "sku": "DEMO-8906087772187",
+      "name": "Mamaearth Onion Hair Fall Control Shampoo",
+      "brand": "Mamaearth",
+      "category": "Hair Care",
+      "weight": "250 ml",
+      "price": 399,
+      "discount_price": 349,
+      "b2b_discount_price": null,
+      "stock_quantity": 120,
+      "is_featured": true,
+      "badge_label": null,
+      "short_description": "Onion and plant keratin shampoo for hair fall.",
+      "description": "Onion and plant keratin shampoo for hair fall. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8906087772187.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139941/lubist-demo/shop/products/8906087772187.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8906087772187"
+    },
+    {
+      "slug": "mamaearth-onion-hair-oil",
+      "sku": "DEMO-8906087772491",
+      "name": "Mamaearth Onion Hair Oil",
+      "brand": "Mamaearth",
+      "category": "Hair Care",
+      "weight": "250 ml",
+      "price": 499,
+      "discount_price": 424,
+      "b2b_discount_price": null,
+      "stock_quantity": 110,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Onion hair oil for hair fall control.",
+      "description": "Onion hair oil for hair fall control. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8906087772491.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139941/lubist-demo/shop/products/8906087772491.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8906087772491"
+    },
+    {
+      "slug": "mamaearth-rosemary-anti-hair-fall-shampoo",
+      "sku": "DEMO-8904417315073",
+      "name": "Mamaearth Rosemary Anti-Hair Fall Shampoo",
+      "brand": "Mamaearth",
+      "category": "Hair Care",
+      "weight": "250 ml",
+      "price": 449,
+      "discount_price": 399,
+      "b2b_discount_price": null,
+      "stock_quantity": 80,
+      "is_featured": false,
+      "badge_label": "New",
+      "short_description": "Rosemary shampoo for hair fall.",
+      "description": "Rosemary shampoo for hair fall. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8904417315073.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139942/lubist-demo/shop/products/8904417315073.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8904417315073"
+    },
+    {
+      "slug": "biotique-soya-protein-shampoo-conditioner",
+      "sku": "DEMO-8904352004469",
+      "name": "Biotique Soya Protein Shampoo & Conditioner",
+      "brand": "Biotique",
+      "category": "Hair Care",
+      "weight": "650 ml",
+      "price": 599,
+      "discount_price": 509,
+      "b2b_discount_price": null,
+      "stock_quantity": 70,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Soya protein shampoo and conditioner, family size.",
+      "description": "Soya protein shampoo and conditioner, family size. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8904352004469.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139943/lubist-demo/shop/products/8904352004469.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8904352004469"
+    },
+    {
+      "slug": "tresemme-hydra-matrix-professional-shampoo",
+      "sku": "DEMO-8909106068445",
+      "name": "TRESemmé Hydra Matrix Professional Shampoo",
+      "brand": "TRESemmé",
+      "category": "Hair Care",
+      "weight": "340 ml",
+      "price": 599,
+      "discount_price": 539,
+      "b2b_discount_price": null,
+      "stock_quantity": 65,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Hydrating shampoo for dry hair.",
+      "description": "Hydrating shampoo for dry hair. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8909106068445.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139943/lubist-demo/shop/products/8909106068445.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8909106068445"
+    },
+    {
+      "slug": "tresemme-hydra-matrix-serum",
+      "sku": "DEMO-8909106068537",
+      "name": "TRESemmé Hydra Matrix Serum",
+      "brand": "TRESemmé",
+      "category": "Hair Care",
+      "weight": "50 ml",
+      "price": 349,
+      "discount_price": null,
+      "b2b_discount_price": null,
+      "stock_quantity": 0,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Lightweight hair serum for frizz control.",
+      "description": "Lightweight hair serum for frizz control. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8909106068537.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139944/lubist-demo/shop/products/8909106068537.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8909106068537"
+    },
+    {
+      "slug": "wella-professionals-eimi-thermal-image-heat-protection-spray",
+      "sku": "DEMO-8005610587530",
+      "name": "Wella Professionals EIMI Thermal Image Heat Protection Spray",
+      "brand": "Wella Professionals",
+      "category": "Hair Styling",
+      "weight": "150 ml",
+      "price": 1450,
+      "discount_price": 1230,
+      "b2b_discount_price": 980,
+      "stock_quantity": 28,
+      "is_featured": true,
+      "badge_label": "Pro range",
+      "short_description": "Heat protection spray for blow-drying and styling.",
+      "description": "Heat protection spray for blow-drying and styling. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8005610587530.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139945/lubist-demo/shop/products/8005610587530.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8005610587530"
+    },
+    {
+      "slug": "schwarzkopf-got2b-beach-matt-salt-spray",
+      "sku": "DEMO-5012583203261",
+      "name": "Schwarzkopf got2b Beach Matt Salt Spray",
+      "brand": "Schwarzkopf",
+      "category": "Hair Styling",
+      "weight": "200 ml",
+      "price": 699,
+      "discount_price": 594,
+      "b2b_discount_price": null,
+      "stock_quantity": 45,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Salt spray for a textured, beachy finish.",
+      "description": "Salt spray for a textured, beachy finish. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 5012583203261.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139945/lubist-demo/shop/products/5012583203261.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/5012583203261"
+    },
+    {
+      "slug": "wellaflex-volume-mousse",
+      "sku": "DEMO-4064666847863",
+      "name": "Wellaflex Volume Mousse",
+      "brand": "Wella",
+      "category": "Hair Styling",
+      "weight": "200 ml",
+      "price": 650,
+      "discount_price": null,
+      "b2b_discount_price": null,
+      "stock_quantity": 38,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Styling mousse for volume and hold.",
+      "description": "Styling mousse for volume and hold. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 4064666847863.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139946/lubist-demo/shop/products/4064666847863.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/4064666847863"
+    },
+    {
+      "slug": "schwarzkopf-perfect-mousse-200-black",
+      "sku": "DEMO-3178040678880",
+      "name": "Schwarzkopf Perfect Mousse 200 Black",
+      "brand": "Schwarzkopf",
+      "category": "Hair Colour",
+      "weight": "1 pack",
+      "price": 499,
+      "discount_price": 449,
+      "b2b_discount_price": null,
+      "stock_quantity": 55,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Permanent foam hair colour, shade 200 Black.",
+      "description": "Permanent foam hair colour, shade 200 Black. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 3178040678880.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139946/lubist-demo/shop/products/3178040678880.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/3178040678880"
+    },
+    {
+      "slug": "lakme-peach-milk-ultra-light-gel",
+      "sku": "DEMO-8901030865275",
+      "name": "Lakmé Peach Milk Ultra Light Gel",
+      "brand": "Lakmé",
+      "category": "Skin Care",
+      "weight": "100 g",
+      "price": 299,
+      "discount_price": 254,
+      "b2b_discount_price": null,
+      "stock_quantity": 95,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Light gel moisturiser with peach milk.",
+      "description": "Light gel moisturiser with peach milk. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8901030865275.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139947/lubist-demo/shop/products/8901030865275.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8901030865275"
+    },
+    {
+      "slug": "lakme-blush-glow-avocado-matcha-jelly-face-wash",
+      "sku": "DEMO-8909106076617",
+      "name": "Lakmé Blush & Glow Avocado Matcha Jelly Face Wash",
+      "brand": "Lakmé",
+      "category": "Skin Care",
+      "weight": "100 g",
+      "price": 225,
+      "discount_price": 199,
+      "b2b_discount_price": null,
+      "stock_quantity": 100,
+      "is_featured": false,
+      "badge_label": "New",
+      "short_description": "Jelly face wash with avocado and matcha.",
+      "description": "Jelly face wash with avocado and matcha. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8909106076617.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139948/lubist-demo/shop/products/8909106076617.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8909106076617"
+    },
+    {
+      "slug": "mamaearth-niacin-face-toner",
+      "sku": "DEMO-8906087774204",
+      "name": "Mamaearth Niacin Face Toner",
+      "brand": "Mamaearth",
+      "category": "Skin Care",
+      "weight": "200 ml",
+      "price": 399,
+      "discount_price": 359,
+      "b2b_discount_price": null,
+      "stock_quantity": 75,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Face toner with niacinamide.",
+      "description": "Face toner with niacinamide. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8906087774204.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139948/lubist-demo/shop/products/8906087774204.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8906087774204"
+    },
+    {
+      "slug": "himalaya-purifying-neem-face-wash",
+      "sku": "DEMO-8901138511784",
+      "name": "Himalaya Purifying Neem Face Wash",
+      "brand": "Himalaya",
+      "category": "Skin Care",
+      "weight": "150 ml",
+      "price": 220,
+      "discount_price": 199,
+      "b2b_discount_price": null,
+      "stock_quantity": 140,
+      "is_featured": true,
+      "badge_label": null,
+      "short_description": "Neem face wash for clear skin.",
+      "description": "Neem face wash for clear skin. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8901138511784.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139949/lubist-demo/shop/products/8901138511784.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8901138511784"
+    },
+    {
+      "slug": "lakme-9to5-sun-expert-super-matte-sunscreen-lotion",
+      "sku": "DEMO-8901030978753",
+      "name": "Lakmé 9to5 Sun Expert Super Matte Sunscreen Lotion",
+      "brand": "Lakmé",
+      "category": "Sun Care",
+      "weight": "100 ml",
+      "price": 499,
+      "discount_price": 424,
+      "b2b_discount_price": null,
+      "stock_quantity": 85,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Matte-finish sunscreen lotion.",
+      "description": "Matte-finish sunscreen lotion. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8901030978753.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139949/lubist-demo/shop/products/8901030978753.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8901030978753"
+    },
+    {
+      "slug": "mamaearth-vitamin-c-daily-glow-sunscreen-spf-50",
+      "sku": "DEMO-8904417305258",
+      "name": "Mamaearth Vitamin C Daily Glow Sunscreen SPF 50",
+      "brand": "Mamaearth",
+      "category": "Sun Care",
+      "weight": "50 g",
+      "price": 399,
+      "discount_price": 349,
+      "b2b_discount_price": null,
+      "stock_quantity": 90,
+      "is_featured": true,
+      "badge_label": null,
+      "short_description": "SPF 50 sunscreen with vitamin C.",
+      "description": "SPF 50 sunscreen with vitamin C. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8904417305258.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139950/lubist-demo/shop/products/8904417305258.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8904417305258"
+    },
+    {
+      "slug": "biotique-bio-apricot-refreshing-body-wash",
+      "sku": "DEMO-8904352004650",
+      "name": "Biotique Bio Apricot Refreshing Body Wash",
+      "brand": "Biotique",
+      "category": "Body Care",
+      "weight": "200 ml",
+      "price": 299,
+      "discount_price": 269,
+      "b2b_discount_price": null,
+      "stock_quantity": 60,
+      "is_featured": false,
+      "badge_label": null,
+      "short_description": "Apricot body wash.",
+      "description": "Apricot body wash. Demo listing for testing; photo from Open Beauty Facts (CC BY-SA), product 8904352004650.",
+      "image_urls": [
+        "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139951/lubist-demo/shop/products/8904352004650.jpg"
+      ],
+      "source": "https://world.openbeautyfacts.org/product/8904352004650"
+    }
+  ],
+  "banners": [
+    {
+      "title": "Salon-grade hair care",
+      "image": "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139952/lubist-demo/shop/banners/salon-grade-hair-care.jpg",
+      "link_url": "/products?category=Hair%20Care",
+      "audience": "all"
+    },
+    {
+      "title": "Extra 10% off with SHOP10",
+      "image": "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139951/lubist-demo/shop/banners/extra-10-off.jpg",
+      "link_url": "/products",
+      "audience": "retail"
+    },
+    {
+      "title": "Sunscreens for every skin",
+      "image": "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139953/lubist-demo/shop/banners/sun-care.jpg",
+      "link_url": "/products?category=Sun%20Care",
+      "audience": "all"
+    },
+    {
+      "title": "Stock up your salon",
+      "image": "https://res.cloudinary.com/dxrznkwz3/image/upload/v1798139953/lubist-demo/shop/banners/stock-up-your-salon.jpg",
+      "link_url": "/products?brand=Wella%20Professionals",
+      "audience": "b2b"
+    }
+  ],
+  "coupons": [
+    {
+      "code": "SHOP10",
+      "title": "Extra 10% off",
+      "discount_type": "percentage",
+      "discount_value": 10,
+      "max_discount_cap": 150,
+      "min_order_amount": 499,
+      "show_in_shop": true,
+      "valid_days": 60
+    },
+    {
+      "code": "FLAT100",
+      "title": "₹100 off orders over ₹999",
+      "discount_type": "flat_amount",
+      "discount_value": 100,
+      "min_order_amount": 999,
+      "show_in_shop": true,
+      "valid_days": 60
+    },
+    {
+      "code": "WELCOME15",
+      "title": "15% off your first order",
+      "discount_type": "percentage",
+      "discount_value": 15,
+      "max_discount_cap": 200,
+      "first_time_scope": "platform",
+      "show_in_shop": true,
+      "valid_days": 90
+    },
+    {
+      "code": "HAIR20",
+      "title": "20% off, ends soon",
+      "discount_type": "percentage",
+      "discount_value": 20,
+      "max_discount_cap": 250,
+      "min_order_amount": 1499,
+      "show_in_shop": true,
+      "valid_hours": 30
+    },
+    {
+      "code": "STAFF25",
+      "title": "Staff discount",
+      "discount_type": "percentage",
+      "discount_value": 25,
+      "show_in_shop": false,
+      "valid_days": 60
+    }
+  ],
+  "collections": [
+    {
+      "slug": "salon-favourites",
+      "title": "Salon favourites",
+      "subtitle": "Professional picks from Matrix and Wella",
+      "kind": "row",
+      "audience": "all",
+      "items": [
+        "wella-professionals-ultimate-repair-mask",
+        "matrix-total-results-a-curl-can-dream-shampoo",
+        "wella-professionals-eimi-thermal-image-heat-protection-spray",
+        "matrix-total-results-miracle-creator",
+        "wella-professionals-fusion-intense-repair-mask",
+        "matrix-bond-ultim8-sealing-treatment"
+      ]
+    },
+    {
+      "slug": "weekend-flash-deal",
+      "title": "Weekend flash deal",
+      "subtitle": "Picked for the weekend",
+      "kind": "flash_deal",
+      "audience": "all",
+      "ends_in_hours": 48,
+      "items": [
+        "schwarzkopf-gliss-ultimate-repair-shampoo",
+        "tresemme-hydra-matrix-professional-shampoo",
+        "schwarzkopf-got2b-beach-matt-salt-spray",
+        "schwarzkopf-perfect-mousse-200-black",
+        "biotique-bio-apricot-refreshing-body-wash"
+      ]
+    },
+    {
+      "slug": "hair-fall-care",
+      "title": "Hair fall care",
+      "subtitle": "Onion, rosemary and protein care",
+      "kind": "row",
+      "audience": "all",
+      "items": [
+        "mamaearth-onion-hair-fall-control-shampoo",
+        "mamaearth-onion-hair-oil",
+        "mamaearth-rosemary-anti-hair-fall-shampoo",
+        "biotique-soya-protein-shampoo-conditioner",
+        "wella-professionals-invigo-nutri-enrich-shampoo"
+      ]
+    },
+    {
+      "slug": "summer-skin",
+      "title": "Summer skin",
+      "subtitle": "Sunscreens, face washes and light moisturisers",
+      "kind": "row",
+      "audience": "all",
+      "items": [
+        "lakme-9to5-sun-expert-super-matte-sunscreen-lotion",
+        "mamaearth-vitamin-c-daily-glow-sunscreen-spf-50",
+        "lakme-peach-milk-ultra-light-gel",
+        "lakme-blush-glow-avocado-matcha-jelly-face-wash",
+        "mamaearth-niacin-face-toner",
+        "himalaya-purifying-neem-face-wash"
+      ]
+    },
+    {
+      "slug": "bulk-buy-for-your-salon",
+      "title": "Bulk-buy for your salon",
+      "subtitle": "Wholesale prices on backbar favourites",
+      "kind": "row",
+      "audience": "b2b",
+      "items": [
+        "wella-professionals-ultimate-repair-mask",
+        "matrix-bond-ultim8-sealing-treatment",
+        "matrix-so-silver-shampoo",
+        "wella-professionals-oil-reflections-conditioner",
+        "wella-professionals-eimi-thermal-image-heat-protection-spray",
+        "matrix-mega-smooth-sulfate-free-shampoo"
+      ]
+    }
+  ]
+}

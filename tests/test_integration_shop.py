@@ -111,7 +111,8 @@ async def test_a_new_category_name_on_a_product_creates_the_category(shop):
 async def test_sort_orders(shop):
     now = datetime.now(timezone.utc)
     shop.product("Cheap", price=300, created_at=(now - timedelta(days=3)).isoformat())
-    shop.product("Big sale", price=1000, discount_price=500, discount_percentage=50,
+    # No discount_percentage: the sort must work from prices alone.
+    shop.product("Big sale", price=1000, discount_price=500,
                  created_at=(now - timedelta(days=2)).isoformat())
     shop.product("Pricey", price=900, is_featured=True, created_at=(now - timedelta(days=1)).isoformat())
     shop.product("Newest", price=700, created_at=now.isoformat())
