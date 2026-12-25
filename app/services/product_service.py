@@ -10,7 +10,9 @@ from typing import Dict, Any, Optional, List
 from fastapi import HTTPException, status
 
 from app.core.database import db_exec
+from app.services.coupon_service import CouponService
 from app.services.inventory_service import InventoryService
+from app.services.pricing_service import best_product_offer
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +40,7 @@ def _generate_slug(name: str) -> str:
 CLEARABLE_FIELDS = frozenset({
     "description", "short_description", "sku", "brand", "weight", "tags",
     "discount_price", "discount_percentage",
-    "b2b_discount_price", "b2b_discount_percentage",
+    "b2b_discount_price", "b2b_discount_percentage", "badge_label",
 })
 
 
@@ -57,6 +59,11 @@ def _compute_discount_pct(price: Optional[float], sale_price: Optional[float]) -
 def is_b2b_role(user_role: Optional[str]) -> bool:
     """Roles that receive wholesale (B2B) pricing. Shared across product modules."""
     return user_role in ("vendor", "regular_buyer")
+
+
+def audience_for(user_role: Optional[str]) -> str:
+    """The merchandising audience ("retail" or "b2b") an admin-managed block targets."""
+    return "b2b" if is_b2b_role(user_role) else "retail"
 
 
 def effective_unit_price(product: Dict[str, Any], user_role: Optional[str]) -> float:
@@ -181,6 +188,66 @@ class ProductService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to fetch products",
             )
+
+    async def search_products(
+        self, filters: Dict[str, Any], sort: str, limit: int, offset: int, user_role: Optional[str]
+    ) -> Dict[str, Any]:
+        """
+        Public listing: active products matching `filters`, sorted and priced
+        for the caller (B2B callers sort and filter by their wholesale price).
+
+        `filters` holds the keys of product_filters() in app/api/products.py.
+        """
+        response = await db_exec(self.db.rpc("search_products", {
+            **self._rpc_filters(filters, user_role),
+            "p_sort": sort,
+            "p_limit": limit,
+            "p_offset": offset,
+        }))
+        result = response.data or {}
+        products = result.get("products") or []
+        for p in products:
+            _apply_b2b_pricing(p, user_role)
+        return {
+            "products": products,
+            "count": len(products),
+            "offset": offset,
+            "limit": limit,
+            "total": result.get("total", len(products)),
+        }
+
+    async def get_facets(self, filters: Dict[str, Any], user_role: Optional[str]) -> Dict[str, Any]:
+        """Brands, categories (with counts) and price range for the current filters."""
+        response = await db_exec(self.db.rpc("product_facets", self._rpc_filters(filters, user_role)))
+        return response.data or {}
+
+    @staticmethod
+    def _rpc_filters(filters: Dict[str, Any], user_role: Optional[str]) -> Dict[str, Any]:
+        return {
+            "p_b2b": is_b2b_role(user_role),
+            "p_category": filters.get("category"),
+            "p_brands": filters.get("brand") or None,
+            "p_min_price": filters.get("min_price"),
+            "p_max_price": filters.get("max_price"),
+            "p_in_stock": bool(filters.get("in_stock")),
+            "p_featured": filters.get("is_featured"),
+            "p_search": filters.get("search") or None,
+        }
+
+    async def attach_best_offers(
+        self, products: List[Dict[str, Any]], user_role: Optional[str], user_id: Optional[str]
+    ) -> List[Dict[str, Any]]:
+        """
+        Set `best_offer` on each product: the advertised coupon that takes the
+        most off one unit at the caller's price. Call after B2B pricing is
+        applied and before wholesale fields are hidden from visitors.
+        """
+        if not products:
+            return products
+        coupons = await CouponService(self.db).list_available_product_coupons(user_id, shop_only=True)
+        for p in products:
+            p["best_offer"] = best_product_offer(effective_unit_price(p, user_role), coupons) if coupons else None
+        return products
 
     async def get_product_by_id(self, product_id: str, user_role: Optional[str] = None) -> Dict[str, Any]:
         """
@@ -350,26 +417,30 @@ class ProductService:
                 detail="Failed to fetch related products",
             )
 
-    async def get_categories(self) -> List[str]:
+    async def get_categories(self) -> List[Dict[str, Any]]:
         """
-        Get distinct product categories.
-
-        Returns:
-            List of category strings
+        Active categories that have at least one active product, in admin order,
+        each with its active product count.
         """
         try:
-            response = await db_exec(
-                self.db.table("products")
-                .select("category")
+            categories = await db_exec(
+                self.db.table("product_categories")
+                .select("name, slug, image_url")
                 .eq("is_active", True)
+                .order("sort_order")
+                .order("name")
             )
-
-            # Extract unique categories
-            categories = sorted(
-                {row["category"] for row in (response.data or []) if row.get("category")}
+            products = await db_exec(
+                self.db.table("products").select("category").eq("is_active", True)
             )
-
-            return categories
+            counts: Dict[str, int] = {}
+            for row in products.data or []:
+                counts[row["category"]] = counts.get(row["category"], 0) + 1
+            return [
+                {**c, "product_count": counts[c["name"]]}
+                for c in (categories.data or [])
+                if counts.get(c["name"])
+            ]
 
         except Exception as e:
             logger.error(f"Error fetching product categories: {e}")
@@ -405,6 +476,7 @@ class ProductService:
             # Ensure slug uniqueness by appending a suffix if needed
             base_slug = product_data["slug"]
             product_data["slug"] = await self._ensure_unique_slug(base_slug)
+            await self._ensure_category(product_data["category"])
 
             # Auto-calculate discount_percentage if discount_price is set but percentage is not
             if (
@@ -506,6 +578,9 @@ class ProductService:
                 )
                 if not safe_updates:
                     return await self.get_product_by_id(product_id)
+
+            if "category" in safe_updates:
+                await self._ensure_category(safe_updates["category"])
 
             # If slug is being updated, ensure uniqueness
             if "slug" in safe_updates:
@@ -644,6 +719,16 @@ class ProductService:
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                     detail="Unable to generate unique slug",
                 )
+
+    async def _ensure_category(self, name: str) -> None:
+        """
+        products.category references product_categories(name). A name typed on
+        the product form that isn't a category yet becomes one, so the product
+        form keeps working without a trip to the Categories page first.
+        """
+        from app.services.shop_service import ShopService  # shop_service imports this module
+
+        await ShopService(self.db).ensure_category(name)
 
     async def _get_product_by_slug_raw(self, slug: str) -> Optional[Dict[str, Any]]:
         """

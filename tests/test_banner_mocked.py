@@ -23,7 +23,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.core.database import get_db_client
-from app.core.auth import require_admin, TokenData
+from app.core.auth import require_admin, get_optional_user, TokenData
 
 API = settings.API_PREFIX
 BANNERS = f"{API}/banners"
@@ -67,6 +67,10 @@ class _Query:
         self._filters.append(("eq", col, val))
         return self
 
+    def in_(self, col, vals):
+        self._filters.append(("in", col, list(vals)))
+        return self
+
     def order(self, col, desc=False):
         self._order.append((col, desc))
         return self
@@ -82,6 +86,8 @@ class _Query:
     def _match(self, row):
         for op, c, v in self._filters:
             if op == "eq" and row.get(c) != v:
+                return False
+            if op == "in" and row.get(c) not in v:
                 return False
         return True
 
@@ -110,6 +116,8 @@ class _Query:
                 row.setdefault("updated_at", datetime.utcnow().isoformat())
                 row.setdefault("is_active", True)
                 row.setdefault("sort_order", 0)
+                row.setdefault("placement", "home")
+                row.setdefault("audience", "all")
                 rows.append(row)
                 added.append(dict(row))
             return _Resp(added)
@@ -175,6 +183,8 @@ class Handle:
             "is_active": True,
             "starts_at": None,
             "ends_at": None,
+            "placement": "home",
+            "audience": "all",
             "created_at": datetime.utcnow().isoformat(),
         }
         row.update(fields)
@@ -189,8 +199,16 @@ class Handle:
         self.app.dependency_overrides[require_admin] = lambda: td
         return td
 
+    def login_as(self, role):
+        td = TokenData(
+            user_id=f"{role}-1", email=f"{role}@example.com", user_role=role,
+            jti="jti-test", exp=datetime.utcnow() + timedelta(hours=1),
+        )
+        self.app.dependency_overrides[get_optional_user] = lambda: td
+
     def clear_overrides(self):
         self.app.dependency_overrides.pop(require_admin, None)
+        self.app.dependency_overrides.pop(get_optional_user, None)
 
 
 @pytest.fixture()
@@ -252,6 +270,59 @@ def test_public_list_is_unauthenticated(bn):
     r = bn.client.get(BANNERS)
     assert r.status_code == 200
     assert r.json()["count"] == 1
+
+
+def test_public_list_defaults_to_home_placement(bn):
+    bn.seed_banner(title="Home")
+    bn.seed_banner(title="Shop", placement="shop")
+
+    assert [b["title"] for b in bn.client.get(BANNERS).json()["banners"]] == ["Home"]
+    shop = bn.client.get(BANNERS, params={"placement": "shop"}).json()["banners"]
+    assert [b["title"] for b in shop] == ["Shop"]
+
+
+def test_public_list_rejects_unknown_placement(bn):
+    assert bn.client.get(BANNERS, params={"placement": "footer"}).status_code == 422
+
+
+@pytest.mark.parametrize("role, expected", [
+    (None, ["Everyone", "Retail"]),
+    ("customer", ["Everyone", "Retail"]),
+    ("regular_buyer", ["Everyone", "B2B"]),
+    ("vendor", ["Everyone", "B2B"]),
+])
+def test_public_list_filters_by_audience(bn, role, expected):
+    bn.seed_banner(title="Everyone", sort_order=1)
+    bn.seed_banner(title="Retail", audience="retail", sort_order=2)
+    bn.seed_banner(title="B2B", audience="b2b", sort_order=3)
+    if role:
+        bn.login_as(role)
+
+    assert [b["title"] for b in bn.client.get(BANNERS).json()["banners"]] == expected
+
+
+def test_admin_list_filters_by_placement(bn):
+    bn.login_admin()
+    bn.seed_banner(title="Home")
+    bn.seed_banner(title="Shop", placement="shop", is_active=False)
+
+    r = bn.client.get(f"{BANNERS}/admin/all", params={"placement": "shop"})
+    assert [b["title"] for b in r.json()["banners"]] == ["Shop"]
+    assert bn.client.get(f"{BANNERS}/admin/all").json()["count"] == 2
+
+
+def test_create_shop_banner_for_b2b(bn):
+    bn.login_admin()
+    r = bn.client.post(BANNERS, json={
+        "image_url": "https://res.cloudinary.com/x/banners/s.jpg",
+        "placement": "shop", "audience": "b2b",
+    })
+    assert r.status_code == 200, r.text
+    assert r.json()["banner"]["placement"] == "shop"
+    assert r.json()["banner"]["audience"] == "b2b"
+    assert bn.client.post(BANNERS, json={
+        "image_url": "https://res.cloudinary.com/x/banners/s.jpg", "audience": "vip",
+    }).status_code == 422
 
 
 # =====================================================================

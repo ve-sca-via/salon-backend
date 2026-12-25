@@ -39,11 +39,17 @@ class ProductCreate(BaseModel):
     weight: Optional[str] = Field(None, max_length=50, description="Weight/volume (e.g. 250ml, 100g)")
     b2b_discount_price: Optional[float] = Field(None, ge=0, description="Wholesale discounted price for vendors")
     b2b_discount_percentage: Optional[float] = Field(None, ge=0, le=100, description="Wholesale discount percentage")
+    badge_label: Optional[str] = Field(None, max_length=20, description="Admin-set card badge, e.g. 'New'")
 
     @field_validator("slug", mode="before")
     @classmethod
     def validate_slug(cls, v):
         return _validate_slug_format(v)
+
+    @field_validator("badge_label")
+    @classmethod
+    def strip_badge(cls, v):
+        return (v.strip() or None) if isinstance(v, str) else v
 
     @field_validator("discount_price", mode="before")
     @classmethod
@@ -82,8 +88,14 @@ class ProductUpdate(PartialUpdateModel):
     weight: Optional[str] = Field(None, max_length=50)
     b2b_discount_price: Optional[float] = Field(None, ge=0)
     b2b_discount_percentage: Optional[float] = Field(None, ge=0, le=100)
+    badge_label: Optional[str] = Field(None, max_length=20)
 
     @field_validator("slug", mode="before")
     @classmethod
     def validate_slug(cls, v):
         return _validate_slug_format(v)
+
+    @field_validator("badge_label")
+    @classmethod
+    def strip_badge(cls, v):
+        return (v.strip() or None) if isinstance(v, str) else v

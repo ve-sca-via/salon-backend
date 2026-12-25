@@ -35,7 +35,8 @@ def connection() -> dict[str, str]:
     out = subprocess.run([cli, "db", "dump", "--project-ref", PROJECT, "--dry-run"],
                          capture_output=True, text=True, encoding="utf-8", timeout=120)
     found = dict(re.findall(r'^export (PG\w+)="(.*)"$', out.stdout, re.M))
-    if "PGPASSWORD" not in found or PROJECT not in found.get("PGUSER", ""):
+    # Newer CLIs put the project ref in PGHOST instead of PGUSER.
+    if "PGPASSWORD" not in found or PROJECT not in found.get("PGUSER", "") + found.get("PGHOST", ""):
         sys.exit("The Supabase CLI gave no production login. Is SUPABASE_ACCESS_TOKEN set (mise -E prod)?")
     return {**os.environ, **found, "PGSSLMODE": "require", "PGCLIENTENCODING": "UTF8"}
 

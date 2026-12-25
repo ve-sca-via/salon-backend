@@ -82,6 +82,22 @@ class _Query:
         self._filters.append(("ilike", col, pattern))
         return self
 
+    def like(self, col, pattern):
+        self._filters.append(("like", col, pattern))
+        return self
+
+    def neq(self, col, val):
+        self._filters.append(("neq", col, val))
+        return self
+
+    def in_(self, col, vals):
+        self._filters.append(("in", col, list(vals)))
+        return self
+
+    def gt(self, col, val):
+        self._filters.append(("gt", col, val))
+        return self
+
     @property
     def not_(self):
         # Mirrors supabase-py's `.not_.in_(col, vals)` negated filter builder.
@@ -120,6 +136,14 @@ class _Query:
             if op == "eq" and rv != v:
                 return False
             if op == "not_in" and rv in v:
+                return False
+            if op == "in" and rv not in v:
+                return False
+            if op == "neq" and rv == v:
+                return False
+            if op == "gt" and not (rv is not None and rv > v):
+                return False
+            if op == "like" and not str(rv or "").startswith(v.rstrip("%")):
                 return False
             if op == "ilike":
                 needle = v.strip("%").lower()
@@ -199,12 +223,37 @@ class _Table:
         return _Query(self).delete()
 
 
+class _Rpc:
+    def __init__(self, result):
+        self._result = result
+
+    def execute(self):
+        return _Resp(self._result)
+
+
 class FakeSupabase:
     def __init__(self):
         self._tables = {}
 
     def table(self, name):
         return self._tables.setdefault(name, _Table())
+
+    def rpc(self, name, params):
+        # A rough stand-in for search_products() so the route wiring (B2B swap,
+        # hidden wholesale fields, best offers) can be tested without a stack.
+        # The SQL itself is covered by tests/test_integration_shop.py.
+        assert name == "search_products", name
+        rows = [dict(r) for r in self.table("products").rows if r.get("is_active")]
+        if params["p_category"]:
+            rows = [r for r in rows if r.get("category") == params["p_category"]]
+        if params["p_featured"] is not None:
+            rows = [r for r in rows if r.get("is_featured") == params["p_featured"]]
+        if params["p_search"]:
+            rows = [r for r in rows if params["p_search"].lower() in r["name"].lower()]
+        rows.sort(key=lambda r: r.get("created_at") or "", reverse=True)
+        rows.sort(key=lambda r: bool(r.get("is_featured")), reverse=True)
+        start = params["p_offset"]
+        return _Rpc({"total": len(rows), "products": rows[start:start + params["p_limit"]]})
 
 
 # =====================================================================
@@ -411,17 +460,25 @@ def test_wholesale_fields_visible_to_logged_in_customer(pr):
 # =====================================================================
 # GET /products/categories
 # =====================================================================
-def test_categories_distinct_and_sorted(pr):
+def test_categories_in_admin_order_with_counts(pr):
+    for i, (name, active) in enumerate([
+        ("skincare", True), ("haircare", True), ("bodycare", True), ("nails", False),
+    ]):
+        pr.db.table("product_categories").rows.append(
+            {"name": name, "slug": name, "image_url": None, "sort_order": i, "is_active": active}
+        )
     pr.seed_product(name="A", category="skincare")
     pr.seed_product(name="B", category="haircare")
     pr.seed_product(name="C", category="haircare")
-    pr.seed_product(name="D", category="bodycare", is_active=False)  # inactive ignored
+    pr.seed_product(name="D", category="bodycare", is_active=False)  # no active product: hidden
+    pr.seed_product(name="E", category="nails")                       # hidden category
 
     r = pr.client.get(f"{PRODUCTS}/categories")
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["success"] is True
-    assert body["categories"] == ["haircare", "skincare"]
+    assert body["categories"] == ["skincare", "haircare"]   # string list kept for older clients
+    assert [(c["name"], c["product_count"]) for c in body["items"]] == [("skincare", 1), ("haircare", 2)]
 
 
 # =====================================================================
