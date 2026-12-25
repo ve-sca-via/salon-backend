@@ -11,10 +11,12 @@ Re-runnable: rows are matched by category name, product slug, coupon code and
 collection slug and updated in place; demo shop banners are replaced. Coupon and
 flash-deal windows restart from now on every run, so countdowns stay live.
 
-LOCAL ONLY: refuses to run unless SUPABASE_URL points at localhost.
+Local or staging only: refuses any other SUPABASE_URL, so it can never reach prod.
 
 Usage (venv active):
     python scripts/seed_shop_demo.py
+Staging: run it with SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY taken from the
+Railway "Lubist Staging" variables.
 """
 
 import json
@@ -29,6 +31,7 @@ from supabase import create_client  # noqa: E402
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed_data", "shop_demo.json")
 DEMO_IMAGES = "%/lubist-demo/shop/%"
+ALLOWED_HOSTS = ("127.0.0.1", "localhost", "uqcckstwaddrnxxwgtov.supabase.co")  # local, staging
 
 
 def slugify(text: str) -> str:
@@ -36,8 +39,8 @@ def slugify(text: str) -> str:
 
 
 def main() -> None:
-    if not any(host in settings.SUPABASE_URL for host in ("127.0.0.1", "localhost")):
-        sys.exit(f"refusing to seed demo shop data into {settings.SUPABASE_URL} (not local)")
+    if not any(host in settings.SUPABASE_URL for host in ALLOWED_HOSTS):
+        sys.exit(f"refusing to seed demo shop data into {settings.SUPABASE_URL} (not local or staging)")
 
     db = create_client(settings.SUPABASE_URL, settings.SUPABASE_SERVICE_ROLE_KEY)
     with open(DATA, encoding="utf-8") as f:
