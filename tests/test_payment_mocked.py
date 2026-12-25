@@ -19,6 +19,7 @@ webhook endpoints were removed during the audit and are intentionally absent.)
 
 No marker -> these run in the fast (no-stack) job alongside the smoke suite.
 """
+import json
 import uuid
 from datetime import datetime, timedelta
 
@@ -813,3 +814,35 @@ def test_removed_endpoints_return_404(pm, method, path):
     pm.login_as("u1")
     r = getattr(pm.client, method)(path)
     assert r.status_code == 404, f"{path} -> {r.status_code} (expected 404; endpoint should be gone)"
+
+
+# =====================================================================
+# POST /payments/app-callback (bank pages opened inside the mobile apps)
+# =====================================================================
+def _posted_message(html):
+    data = html.split("postMessage(", 1)[1].rsplit(")</script>", 1)[0]
+    return json.loads(json.loads(data))
+
+
+def test_app_callback_hands_the_payment_to_the_app(pm):
+    fields = {"razorpay_payment_id": "pay_1", "razorpay_order_id": "order_1", "razorpay_signature": "sig"}
+    r = pm.client.post(f"{PAYMENTS}/app-callback", data=fields)
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/html")
+    assert _posted_message(r.text) == {"type": "success", "payload": fields}
+
+
+def test_app_callback_reports_a_failed_payment(pm):
+    r = pm.client.post(f"{PAYMENTS}/app-callback", data={
+        "error[code]": "BAD_REQUEST_ERROR", "error[description]": "Payment failed at the bank",
+    })
+    assert _posted_message(r.text) == {
+        "type": "error", "payload": {"description": "Payment failed at the bank"},
+    }
+
+
+def test_app_callback_cannot_be_used_to_inject_script(pm):
+    evil = "</script><script>alert(1)</script>\"');alert(1)//"
+    r = pm.client.post(f"{PAYMENTS}/app-callback", data={"error[description]": evil})
+    assert r.text.count("<script>") == 1 and r.text.count("</script>") == 1
+    assert _posted_message(r.text)["payload"]["description"] == evil
