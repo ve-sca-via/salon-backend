@@ -259,7 +259,7 @@ class CouponService:
             min_amt = int(float(min_order)) if float(min_order).is_integer() else round(float(min_order), 2)
             parts.append(f"On orders above ₹{min_amt}")
         if coupon.get("first_time_scope"):
-            parts.append("First booking only")
+            parts.append("First order only" if coupon.get("applies_to") == "product" else "First booking only")
         return " • ".join(parts) if parts else None
 
     def _to_public_coupon(self, coupon: Dict[str, Any]) -> Dict[str, Any]:
