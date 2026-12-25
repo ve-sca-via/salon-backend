@@ -50,6 +50,7 @@ class _Query:
         self._op = ("select", "*")
         self._single = False
         self._maybe = False
+        self._order = None
 
     # --- builder ops ---
     def select(self, cols="*", count=None):
@@ -81,6 +82,10 @@ class _Query:
         self._maybe = True
         return self
 
+    def order(self, col):
+        self._order = col
+        return self
+
     def _match(self, row):
         return all(row.get(c) == v for op, c, v in self._filters if op == "eq")
 
@@ -101,6 +106,8 @@ class _Query:
 
         if op == "select":
             matched = [dict(r) for r in rows if self._match(r)]
+            if self._order:
+                matched.sort(key=lambda r: r.get(self._order) or "")
             if "products(" in self._cols:
                 matched = [self._embed_products(r) for r in matched]
             if self._single:
@@ -252,6 +259,22 @@ def test_get_cart_computes_totals(cart):
     assert item["total"] == 2000.0
     assert item["image_url"] == "https://img/serum.jpg"
     assert item["is_b2b_price"] is False
+
+
+def test_get_cart_line_details(cart):
+    sale = cart.seed_product(name="Serum", slug="serum", brand="Lux", price=1000.0,
+                             discount_price=800.0, stock_quantity=3)
+    full = cart.seed_product(name="Mask", price=500.0)
+    cart.seed_cart_item("u1", sale["id"], created_at="2026-12-02")
+    cart.seed_cart_item("u1", full["id"], created_at="2026-12-01")
+    cart.login_as("u1")
+
+    # Oldest first, so changing a quantity never reorders the cart.
+    first, second = cart.client.get(CART).json()["items"]
+    assert first["name"] == "Mask"
+    assert first["mrp"] is None
+    assert second["mrp"] == 1000.0
+    assert (second["slug"], second["brand"], second["stock_quantity"]) == ("serum", "Lux", 3)
 
 
 def test_get_cart_uses_discount_price(cart):

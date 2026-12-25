@@ -121,7 +121,11 @@ class ProductCartItem(BaseModel):
     id: str
     product_id: str
     name: Optional[str] = None
+    slug: Optional[str] = None
+    brand: Optional[str] = None
     price: float
+    mrp: Optional[float] = Field(None, description="Base price, only when it is above `price`")
+    stock_quantity: int = 0
     quantity: int
     image_url: Optional[str] = None
     image_urls: List[str] = []

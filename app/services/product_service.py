@@ -244,7 +244,7 @@ class ProductService:
         """
         if not products:
             return products
-        coupons = await CouponService(self.db).list_available_product_coupons(user_id, shop_only=True)
+        coupons = await CouponService(self.db).list_available_product_coupons(user_id)
         for p in products:
             p["best_offer"] = best_product_offer(effective_unit_price(p, user_role), coupons) if coupons else None
         return products

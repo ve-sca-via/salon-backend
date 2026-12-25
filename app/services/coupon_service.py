@@ -368,14 +368,13 @@ class CouponService:
         return available
 
     async def list_available_product_coupons(
-        self, customer_id: Optional[str], shop_only: bool = False
+        self, customer_id: Optional[str]
     ) -> List[Dict[str, Any]]:
         """
-        Platform coupons flagged for product orders that this customer can
-        currently use (the product checkout page's "available offers" list).
+        Advertised (`show_in_shop`) product coupons this customer can currently
+        use. Unadvertised codes are left out but still work when typed.
         Always platform-wide — products have no vendor/salon context.
 
-        `shop_only` keeps the coupons an admin chose to advertise in the shop.
         With no `customer_id` (an anonymous shopper) the per-user limit and
         first-time checks are skipped: checkout runs them once they log in.
         """
@@ -385,9 +384,8 @@ class CouponService:
             .eq("is_active", True)
             .eq("scope", "platform")
             .eq("applies_to", "product")
+            .eq("show_in_shop", True)
         )
-        if shop_only:
-            query = query.eq("show_in_shop", True)
         resp = await db_exec(query)
         candidates: List[Dict[str, Any]] = []
         for coupon in (resp.data or []):

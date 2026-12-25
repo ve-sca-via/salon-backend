@@ -1116,8 +1116,9 @@ def test_validate_coupon_requires_auth(od):
 # ---- GET /product-orders/available-coupons ----
 def test_available_coupons_lists_active_platform_product_coupons(od):
     od.seed_profile("u1")
-    od.seed_coupon(code="SAVE20")
+    od.seed_coupon(code="SAVE20", show_in_shop=True)
     od.seed_coupon(code="SERVICEONLY", applies_to="service")  # must not appear
+    od.seed_coupon(code="STAFF25", show_in_shop=False)  # typed-only code
     od.login_as("u1")
 
     r = od.client.get(f"{ORDERS}/available-coupons")

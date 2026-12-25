@@ -54,7 +54,7 @@ class ShopService:
         product_service = ProductService(self.db)
 
         banners = await BannerService(self.db).list_banners(placement="shop", audience=audience)
-        offers = await CouponService(self.db).list_available_product_coupons(user_id, shop_only=True)
+        offers = await CouponService(self.db).list_available_product_coupons(user_id)
         categories = await product_service.get_categories()
         collections = await self._live_collections(audience)
 
