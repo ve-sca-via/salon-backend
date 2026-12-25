@@ -17,7 +17,8 @@ class ProductCartService:
         try:
             response = await db_exec(self.db.table("product_cart_items")\
                 .select("*, products(*)")\
-                .eq("user_id", user_id))
+                .eq("user_id", user_id)\
+                .order("created_at"))
             
             items = response.data or []
             
@@ -35,6 +36,8 @@ class ProductCartService:
                 # Dynamic price selection (shared with the order module)
                 price = effective_unit_price(product, user_role)
 
+                mrp = product.get("price") or 0.0
+
                 quantity = item.get("quantity", 1)
                 line_total = price * quantity
 
@@ -50,7 +53,11 @@ class ProductCartService:
                     "id": item.get("id"),
                     "product_id": item.get("product_id"),
                     "name": product.get("name"),
+                    "slug": product.get("slug"),
+                    "brand": product.get("brand"),
                     "price": price,
+                    "mrp": mrp if mrp > price else None,
+                    "stock_quantity": product.get("stock_quantity") or 0,
                     "quantity": quantity,
                     "image_url": product.get("image_urls", [None])[0] if product.get("image_urls") else None,
                     "image_urls": product.get("image_urls", []),

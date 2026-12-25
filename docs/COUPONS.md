@@ -58,7 +58,7 @@ Paths are under `/api/v1`. Full shapes are in the OpenAPI contract (`openapi/ope
 | Customer | POST | `/customers/cart/validate-coupon` | `{code}` → `CouponValidationResult` for the service cart |
 | Customer | GET | `/customers/available-coupons` | "available offers" list at service checkout + mobile home |
 | Customer / buyer | POST | `/product-orders/validate-coupon` | product-cart equivalent |
-| Customer / buyer | GET | `/product-orders/available-coupons` | product-checkout offers list |
+| Customer / buyer | GET | `/product-orders/available-coupons` | product-checkout offers list: only coupons with **Show in shop** on. Hidden codes still work when typed |
 
 The code is then passed as `coupon_code` when creating the payment order
 (`/payments/cart/create-order`, product order create). Public salon list/detail responses

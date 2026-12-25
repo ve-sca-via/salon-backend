@@ -67,7 +67,7 @@ def test_admin_creates_product_coupon(api, world, flow):
     code = ("E2EP" + world.cfg.run_id[-12:]).upper()
     body = {"code": code, "title": f"E2E product coupon {world.cfg.run_id}", "applies_to": "product",
             "discount_type": "percentage", "discount_value": PCT, "scope": "platform", "funded_by": "platform",
-            "usage_limit_per_user": 1, "usage_limit_total": 10}
+            "usage_limit_per_user": 1, "usage_limit_total": 10, "show_in_shop": True}
     data = expect(api.post("/admin/coupons", token=world.token("admin"), json=body), 200, 201)
     coupon = data.get("coupon") or data.get("data") or data
     assert coupon.get("id"), data
