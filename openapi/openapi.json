@@ -5619,6 +5619,17 @@
       "ProductCartItem": {
         "description": "A single processed product-cart line item.",
         "properties": {
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5652,6 +5663,18 @@
             "title": "Is B2B Price",
             "type": "boolean"
           },
+          "mrp": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Base price, only when it is above `price`",
+            "title": "Mrp"
+          },
           "name": {
             "anyOf": [
               {
@@ -5673,6 +5696,22 @@
           },
           "quantity": {
             "title": "Quantity",
+            "type": "integer"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "stock_quantity": {
+            "default": 0,
+            "title": "Stock Quantity",
             "type": "integer"
           },
           "total": {
