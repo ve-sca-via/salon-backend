@@ -103,7 +103,10 @@ class _Query:
         return True
 
     def _embed(self, row):
-        out = dict(row)
+        # Only the requested columns, like PostgREST: a response that needs a
+        # column the query left out has to fail here too.
+        plain = {c.strip() for c in _EMBED_RE.sub("", self._cols).split(",")}
+        out = {k: v for k, v in row.items() if "*" in plain or k in plain}
         for m in _EMBED_RE.finditer(self._cols):
             tname, cols = m.group(1), m.group(2)
             cols = [c.strip() for c in cols.split(",") if c.strip()]
@@ -137,7 +140,7 @@ class _Query:
                 s, e = self._range; matched = matched[s:e]
             if self._limit is not None:
                 matched = matched[:self._limit]
-            data = [self._embed(r) if "(" in self._cols else dict(r) for r in matched]
+            data = [self._embed(r) for r in matched]
             if self._single:
                 if len(data) != 1:
                     raise Exception("PGRST116: 0 or multiple rows")
