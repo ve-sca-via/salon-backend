@@ -22,6 +22,7 @@ No marker -> these run in the fast (no-stack) job alongside the smoke suite.
 import json
 import uuid
 from datetime import datetime, timedelta
+from html import unescape
 
 import pytest
 from fastapi.testclient import TestClient
@@ -820,8 +821,7 @@ def test_removed_endpoints_return_404(pm, method, path):
 # POST /payments/app-callback (bank pages opened inside the mobile apps)
 # =====================================================================
 def _posted_message(html):
-    data = html.split("postMessage(", 1)[1].rsplit(")</script>", 1)[0]
-    return json.loads(json.loads(data))
+    return json.loads(unescape(html.split('data-message="', 1)[1].split('"', 1)[0]))
 
 
 def test_app_callback_hands_the_payment_to_the_app(pm):
