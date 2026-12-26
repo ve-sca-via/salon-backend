@@ -799,7 +799,7 @@ class CustomerService:
             # successful payment (audit C-3's webhook racing C-2's retry).
             if checkout_data.get("razorpay_payment_id"):
                 existing_booking = await db_exec(self.db.table("bookings").select(
-                    "id, booking_number, status, booking_date, time_slots, total_amount, salon_id, customer_id, salons(business_name)"
+                    "*, salons(business_name)"
                 ).eq("razorpay_payment_id", checkout_data["razorpay_payment_id"]))
 
                 if existing_booking.data:
