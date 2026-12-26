@@ -8,6 +8,7 @@ Handles Razorpay payment routing:
 All business logic in PaymentService (service layer pattern)
 """
 import json
+from html import escape
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import HTMLResponse
@@ -132,7 +133,8 @@ async def app_payment_callback(request: Request):
     else:
         message = {"type": "error", "payload": {"description": form.get("error[description]")}}
 
-    # Encoded twice: postMessage takes a string. `<` is escaped so that no posted
-    # value can close the script element.
-    data = json.dumps(json.dumps(message)).replace("<", "\\u003c")
-    return f"<!DOCTYPE html><script>window.ReactNativeWebView.postMessage({data})</script>"
+    # The posted values stay in an escaped attribute, out of the script itself.
+    return (
+        f'<!DOCTYPE html><body data-message="{escape(json.dumps(message))}">'
+        "<script>window.ReactNativeWebView.postMessage(document.body.dataset.message)</script>"
+    )
