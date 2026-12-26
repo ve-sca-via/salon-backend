@@ -7,7 +7,11 @@ Handles Razorpay payment routing:
 
 All business logic in PaymentService (service layer pattern)
 """
+import json
+from html import escape
+
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from fastapi.responses import HTMLResponse
 
 from app.core.auth import get_current_user_id, TokenData, get_current_user
 from app.core.database import get_db_client
@@ -105,4 +109,32 @@ async def verify_vendor_registration_payment(
         razorpay_signature=payment.razorpay_signature,
         user_id=user_id,
         background_tasks=background_tasks
+    )
+
+
+# =====================================================
+# MOBILE APP PAYMENT WINDOW
+# =====================================================
+
+@router.post("/app-callback", response_class=HTMLResponse, include_in_schema=False)
+@limiter.exempt
+async def app_payment_callback(request: Request):
+    """
+    Where Razorpay returns to after a bank page opened inside the mobile apps.
+
+    Hands the posted fields to the app, which then calls the usual verify
+    endpoint. Unauthenticated because it decides nothing: the signature is
+    checked there, against the signed-in user's order.
+    """
+    form = await request.form()
+    if "razorpay_signature" in form:
+        fields = ("razorpay_payment_id", "razorpay_order_id", "razorpay_signature")
+        message = {"type": "success", "payload": {name: form.get(name) for name in fields}}
+    else:
+        message = {"type": "error", "payload": {"description": form.get("error[description]")}}
+
+    # The posted values stay in an escaped attribute, out of the script itself.
+    return (
+        f'<!DOCTYPE html><body data-message="{escape(json.dumps(message))}">'
+        "<script>window.ReactNativeWebView.postMessage(document.body.dataset.message)</script>"
     )
