@@ -155,7 +155,7 @@ async def admin_create_collection(
     current_user: TokenData = Depends(require_admin),
     shop_service: ShopService = Depends(get_shop_service),
 ):
-    """A flash deal needs `ends_at`. Add products with PUT .../{id}/items."""
+    """A flash deal needs `ends_at` and `discount_percent`. Add products with PUT .../{id}/items."""
     collection = await shop_service.create_collection(payload.model_dump(exclude_none=True))
     return {"success": True, "collection": collection}
 
@@ -179,8 +179,8 @@ async def admin_update_collection(
     shop_service: ShopService = Depends(get_shop_service),
 ):
     """
-    Partial update. `null` clears subtitle, image_url, starts_at or ends_at,
-    except that a flash deal must keep an end.
+    Partial update. `null` clears subtitle, image_url, starts_at, ends_at
+    or discount_percent, except that a flash deal must keep an end and a discount.
     """
     collection = await shop_service.update_collection(collection_id, payload.model_dump(exclude_unset=True))
     return {"success": True, "collection": collection}

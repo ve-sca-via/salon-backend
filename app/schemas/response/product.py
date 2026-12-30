@@ -48,6 +48,9 @@ class Product(BaseModel):
     is_b2b_price: bool = False
     original_discount_price: Optional[float] = None
     best_offer: Optional[BestOffer] = None
+    flash_ends_at: Optional[str] = Field(
+        None, description="Set while a flash deal lowers `discount_price`; the price goes back up at this time"
+    )
 
 
 class ProductResponse(BaseModel):

@@ -418,6 +418,17 @@
             ],
             "title": "Created At"
           },
+          "discount_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Percent"
+          },
           "ends_at": {
             "anyOf": [
               {
@@ -5492,6 +5503,18 @@
             ],
             "title": "Discount Price"
           },
+          "flash_ends_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while a flash deal lowers `discount_price`; the price goes back up at this time",
+            "title": "Flash Ends At"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5963,6 +5986,20 @@
             "title": "Audience",
             "type": "string"
           },
+          "discount_percent": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for a flash deal: % off the price the caller already pays while it runs",
+            "title": "Discount Percent"
+          },
           "ends_at": {
             "anyOf": [
               {
@@ -6041,7 +6078,7 @@
         "type": "object"
       },
       "ProductCollectionUpdate": {
-        "description": "Checked against the stored row as well: a flash deal can't lose its end.",
+        "description": "Checked against the stored row as well: a flash deal can't lose its end or discount.",
         "properties": {
           "audience": {
             "anyOf": [
@@ -6058,6 +6095,19 @@
               }
             ],
             "title": "Audience"
+          },
+          "discount_percent": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Percent"
           },
           "ends_at": {
             "anyOf": [
@@ -22668,7 +22718,7 @@
         ]
       },
       "post": {
-        "description": "A flash deal needs `ends_at`. Add products with PUT .../{id}/items.",
+        "description": "A flash deal needs `ends_at` and `discount_percent`. Add products with PUT .../{id}/items.",
         "operationId": "admin_create_collection_api_v1_shop_admin_collections_post",
         "requestBody": {
           "content": {
@@ -22810,7 +22860,7 @@
         ]
       },
       "put": {
-        "description": "Partial update. `null` clears subtitle, image_url, starts_at or ends_at,\nexcept that a flash deal must keep an end.",
+        "description": "Partial update. `null` clears subtitle, image_url, starts_at, ends_at\nor discount_percent, except that a flash deal must keep an end and a discount.",
         "operationId": "admin_update_collection_api_v1_shop_admin_collections__collection_id__put",
         "parameters": [
           {

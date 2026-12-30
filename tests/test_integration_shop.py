@@ -16,6 +16,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.core.config import settings
+from app.services.product_order_service import ProductOrderService
 from app.services.product_service import ProductService
 from app.services.shop_service import ShopService
 
@@ -175,9 +176,40 @@ async def test_facet_counts_ignore_their_own_filter(shop):
 async def test_flash_deal_needs_an_end_in_the_database_too(service_client):
     with pytest.raises(Exception) as e:
         service_client.table("product_collections").insert(
-            {"title": "Deal", "slug": f"{PREFIX}-deal-{uuid.uuid4().hex[:4]}", "kind": "flash_deal"}
+            {"title": "Deal", "slug": f"{PREFIX}-deal-{uuid.uuid4().hex[:4]}", "kind": "flash_deal",
+             "discount_percent": 10}
         ).execute()
     assert "product_collections_flash_deal_needs_end" in str(e.value)
+
+
+async def test_flash_deal_needs_a_discount_in_the_database_too(service_client):
+    with pytest.raises(Exception) as e:
+        service_client.table("product_collections").insert({
+            "title": "Deal", "slug": f"{PREFIX}-deal-{uuid.uuid4().hex[:4]}", "kind": "flash_deal",
+            "ends_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+        }).execute()
+    assert "product_collections_discount_percent" in str(e.value)
+
+
+@pytest.mark.parametrize("role, audience, expected", [
+    (None, "all", 291.66), ("vendor", "all", 243.05),          # 12.5% off 333.33 / 277.77
+    (None, "b2b", 333.33), ("vendor", "retail", 277.77),       # deal is for the other audience
+])
+async def test_listing_and_checkout_agree_on_the_flash_price(shop, service_client, role, audience, expected):
+    """The price is written twice, in SQL (sort, filter) and Python (charged). Keep them equal."""
+    p = shop.product("Odd", price=999.99, discount_price=333.33, b2b_discount_price=277.77)
+    shop.product("Plain", price=500)
+    deal = await shop.shop.create_collection({
+        "title": f"{PREFIX} deal", "kind": "flash_deal", "audience": audience, "discount_percent": 12.5,
+        "ends_at": datetime.now(timezone.utc) + timedelta(hours=2),
+    })
+    await shop.shop.set_collection_items(deal["id"], [p["id"]])
+
+    _, charged = await ProductOrderService(service_client)._price_items(role, [{"product_id": p["id"]}])
+    assert charged == expected
+    facets = await shop.products.get_facets({"category": shop.category}, role)
+    assert facets["price_min"] == expected
+    assert await _names(shop, "price_asc", role=role, max_price=expected) == ["Odd"]
 
 
 async def test_only_product_coupons_can_be_shown_in_the_shop(service_client):
@@ -214,7 +246,7 @@ async def test_shop_home_end_to_end(shop, service_client):
     p = shop.product("Star", discount_price=800)
     deal = await shop.shop.create_collection({
         "title": f"{PREFIX} deal", "kind": "flash_deal",
-        "ends_at": datetime.now(timezone.utc) + timedelta(hours=2),
+        "ends_at": datetime.now(timezone.utc) + timedelta(hours=2), "discount_percent": 25,
     })
     await shop.shop.set_collection_items(deal["id"], [p["id"]])
     service_client.table("coupons").insert({
@@ -227,5 +259,5 @@ async def test_shop_home_end_to_end(shop, service_client):
     ours = next(c for c in home["collections"] if c["id"] == deal["id"])
     product = ours["products"][0]
     assert product["id"] == p["id"]
-    assert product["best_offer"]["final_price"] <= 720.0   # 10% off 800, or a better live coupon
+    assert product["best_offer"]["final_price"] <= 540.0   # 800 - 25% flash, then 10% off, or a better live coupon
     assert any(o["title"] == "Shop 10" for o in home["offers"])

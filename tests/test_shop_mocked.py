@@ -227,12 +227,13 @@ def test_shop_home_drops_unavailable_products_and_keeps_admin_order(pr):
 
 def test_shop_home_prices_collections_for_the_caller(pr):
     p = _seed_b2b_product(pr)
-    _seed_collection(pr, [p["id"]], id="deal", kind="flash_deal", ends_at=_iso(NOW + timedelta(hours=3)))
+    _seed_collection(pr, [p["id"]], id="deal", kind="flash_deal", ends_at=_iso(NOW + timedelta(hours=3)),
+                     discount_percent=10)
     _seed_coupon(pr, code="SHOP20")
 
     anon = pr.client.get(SHOP_HOME).json()
     product = anon["collections"][0]["products"][0]
-    assert product["best_offer"] == {"code": "SHOP20", "final_price": 720.0}
+    assert product["best_offer"] == {"code": "SHOP20", "final_price": 648.0}  # 900 - 10% flash, then the coupon
     assert "b2b_discount_price" not in product
     assert anon["collections"][0]["ends_at"]
     assert [o["code"] for o in anon["offers"]] == ["SHOP20"]
@@ -240,8 +241,34 @@ def test_shop_home_prices_collections_for_the_caller(pr):
 
     pr.as_optional_user("vendor")
     product = pr.client.get(SHOP_HOME).json()["collections"][0]["products"][0]
-    assert product["discount_price"] == 600.0
-    assert product["best_offer"]["final_price"] == 480.0
+    assert product["discount_price"] == 540.0
+    assert product["best_offer"]["final_price"] == 432.0
+
+
+@pytest.mark.parametrize("fields, price", [
+    ({}, 720.0),                                                          # 900 - 20%
+    ({"ends_at": _iso(NOW - timedelta(minutes=1))}, 900.0),               # over: price is back up
+    ({"starts_at": _iso(NOW + timedelta(hours=1))}, 900.0),               # not started
+    ({"is_active": False}, 900.0),
+    ({"audience": "b2b"}, 900.0),                                         # not for this caller
+    ({"kind": "row"}, 900.0),                                             # rows never change prices
+])
+def test_flash_price_applies_only_while_the_deal_is_live_for_the_caller(pr, fields, price):
+    p = _seed_b2b_product(pr)
+    _seed_collection(pr, [p["id"]], **{
+        "kind": "flash_deal", "ends_at": _iso(NOW + timedelta(hours=3)), "discount_percent": 20, **fields,
+    })
+    product = pr.client.get(f"{PRODUCTS}/{p['id']}").json()["product"]
+    assert product["discount_price"] == price
+    assert bool(product.get("flash_ends_at")) == (price == 720.0)
+
+
+def test_the_biggest_live_flash_deal_wins(pr):
+    p = _seed_b2b_product(pr)
+    for percent in (10, 30, 20):
+        _seed_collection(pr, [p["id"]], kind="flash_deal", ends_at=_iso(NOW + timedelta(hours=3)),
+                         discount_percent=percent)
+    assert pr.client.get(f"{PRODUCTS}/{p['id']}").json()["product"]["discount_price"] == 630.0
 
 
 def test_shop_home_offers_skip_expired_and_hidden_coupons(pr):
@@ -261,20 +288,34 @@ def test_flash_deal_without_end_is_rejected(pr):
     assert "flash deal" in r.text.lower()
 
     r = pr.client.post(COLLECTIONS, json={
-        "title": "Midnight sale", "kind": "flash_deal", "ends_at": _iso(NOW + timedelta(hours=6)),
+        "title": "Midnight sale", "kind": "flash_deal", "ends_at": _iso(NOW + timedelta(hours=6)), "discount_percent": 15,
     })
     assert r.status_code == 200, r.text
     assert r.json()["collection"]["slug"] == "midnight-sale"
 
 
-def test_flash_deal_cannot_lose_its_end_on_edit(pr):
+def test_flash_deal_without_a_discount_is_rejected(pr):
+    pr.login_admin()
+    r = pr.client.post(COLLECTIONS, json={
+        "title": "Midnight sale", "kind": "flash_deal", "ends_at": _iso(NOW + timedelta(hours=6)),
+    })
+    assert r.status_code == 422
+    assert "discount" in r.text.lower()
+
+
+def test_flash_deal_cannot_lose_its_end_or_discount_on_edit(pr):
     pr.login_admin()
     deal = pr.client.post(COLLECTIONS, json={
-        "title": "Deal", "kind": "flash_deal", "ends_at": _iso(NOW + timedelta(hours=6)),
+        "title": "Deal", "kind": "flash_deal", "ends_at": _iso(NOW + timedelta(hours=6)), "discount_percent": 15,
     }).json()["collection"]
     r = pr.client.put(f"{COLLECTIONS}/{deal['id']}", json={"ends_at": None})
     assert r.status_code == 422
     assert "flash deal" in r.text.lower()
+
+    url = f"{COLLECTIONS}/{deal['id']}"
+    assert pr.client.put(url, json={"discount_percent": None}).status_code == 422
+    assert pr.client.put(url, json={"discount_percent": 95}).status_code == 422
+    assert pr.client.put(url, json={"discount_percent": 25}).json()["collection"]["discount_percent"] == 25
 
     row = pr.client.post(COLLECTIONS, json={"title": "Row"}).json()["collection"]["id"]
     assert pr.client.put(f"{COLLECTIONS}/{row}", json={"kind": "flash_deal"}).status_code == 422

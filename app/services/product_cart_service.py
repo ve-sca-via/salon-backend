@@ -3,7 +3,7 @@ from typing import Dict, Any, Optional
 from fastapi import HTTPException, status
 from supabase import Client
 
-from app.services.product_service import is_b2b_role, effective_unit_price
+from app.services.product_service import apply_flash_deals, is_b2b_role, effective_unit_price
 from app.core.database import db_exec
 
 logger = logging.getLogger(__name__)
@@ -21,6 +21,7 @@ class ProductCartService:
                 .order("created_at"))
             
             items = response.data or []
+            await apply_flash_deals(self.db, [i["products"] for i in items if i.get("products")], user_role)
             
             # Transform to match frontend expectations
             processed_items = []

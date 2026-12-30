@@ -60,10 +60,17 @@ def _utc(value: Optional[datetime]) -> Optional[datetime]:
     return value.replace(tzinfo=timezone.utc) if value and value.tzinfo is None else value
 
 
-def check_collection_rules(kind: Optional[str], starts_at: Optional[datetime], ends_at: Optional[datetime]) -> None:
+def check_collection_rules(
+    kind: Optional[str],
+    starts_at: Optional[datetime],
+    ends_at: Optional[datetime],
+    discount_percent: Optional[float],
+) -> None:
     """Also run by ShopService on the merged row, so an edit can't break the rules either."""
     if kind == "flash_deal" and ends_at is None:
         raise ValueError("A flash deal needs an end date and time (ends_at): it drives the countdown")
+    if kind == "flash_deal" and discount_percent is None:
+        raise ValueError("A flash deal needs a discount (discount_percent): it lowers the price while it runs")
     if starts_at and ends_at and _utc(ends_at) <= _utc(starts_at):
         raise ValueError("ends_at must be after starts_at")
 
@@ -77,15 +84,19 @@ class ProductCollectionCreate(BaseModel):
     is_active: bool = True
     starts_at: Optional[datetime] = None
     ends_at: Optional[datetime] = Field(None, description="Required for a flash deal")
+    discount_percent: Optional[float] = Field(
+        None, ge=1, le=90,
+        description="Required for a flash deal: % off the price the caller already pays while it runs",
+    )
 
     @model_validator(mode="after")
     def _validate(self):
-        check_collection_rules(self.kind, self.starts_at, self.ends_at)
+        check_collection_rules(self.kind, self.starts_at, self.ends_at, self.discount_percent)
         return self
 
 
 class ProductCollectionUpdate(PartialUpdateModel):
-    """Checked against the stored row as well: a flash deal can't lose its end."""
+    """Checked against the stored row as well: a flash deal can't lose its end or discount."""
     title: Optional[str] = Field(None, min_length=1, max_length=80)
     subtitle: Optional[str] = Field(None, max_length=160)
     kind: Optional[CollectionKind] = None
@@ -94,6 +105,7 @@ class ProductCollectionUpdate(PartialUpdateModel):
     is_active: Optional[bool] = None
     starts_at: Optional[datetime] = None
     ends_at: Optional[datetime] = None
+    discount_percent: Optional[float] = Field(None, ge=1, le=90)
 
 
 class CollectionItemsUpdate(BaseModel):

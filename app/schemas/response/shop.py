@@ -89,6 +89,7 @@ class AdminProductCollection(BaseModel):
     is_active: bool
     starts_at: Optional[str] = None
     ends_at: Optional[str] = None
+    discount_percent: Optional[float] = None
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
     items: List[AdminCollectionItem]
