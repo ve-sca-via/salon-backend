@@ -4,7 +4,7 @@ from fastapi import HTTPException, status
 import uuid
 import datetime
 
-from app.services.product_service import effective_unit_price, is_b2b_role
+from app.services.product_service import apply_flash_deals, effective_unit_price, is_b2b_role
 from app.core.database import db_exec
 from app.services.customer_notifications import CustomerNotifications
 from app.core.money import to_paise
@@ -60,6 +60,7 @@ class ProductOrderService:
         """
         product_ids = [item['product_id'] for item in items]
         products_resp = await db_exec(self.db.table("products").select("*").in_("id", product_ids))
+        await apply_flash_deals(self.db, products_resp.data or [], user_role)
         products_map = {p['id']: p for p in products_resp.data or []}
 
         validated_items = []

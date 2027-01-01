@@ -685,6 +685,7 @@
       "kind": "flash_deal",
       "audience": "all",
       "ends_in_hours": 48,
+      "discount_percent": 20,
       "items": [
         "schwarzkopf-gliss-ultimate-repair-shampoo",
         "tresemme-hydra-matrix-professional-shampoo",

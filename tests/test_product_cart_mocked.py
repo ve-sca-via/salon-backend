@@ -74,6 +74,10 @@ class _Query:
         self._filters.append(("eq", col, val))
         return self
 
+    def in_(self, col, vals):
+        self._filters.append(("in", col, vals))
+        return self
+
     def single(self):
         self._single = True
         return self
@@ -87,7 +91,7 @@ class _Query:
         return self
 
     def _match(self, row):
-        return all(row.get(c) == v for op, c, v in self._filters if op == "eq")
+        return all(row.get(c) in v if op == "in" else row.get(c) == v for op, c, v in self._filters)
 
     def _embed_products(self, row):
         """Mimic PostgREST `products(*)` embed: attach the related product row."""
@@ -285,6 +289,22 @@ def test_get_cart_uses_discount_price(cart):
     r = cart.client.get(CART)
     assert r.status_code == 200, r.text
     assert r.json()["items"][0]["price"] == 800.0
+
+
+def test_get_cart_charges_the_flash_price(cart):
+    cart.login_as("u1")
+    p = cart.seed_product(price=1000.0, discount_price=800.0)
+    cart.seed_cart_item("u1", p["id"], quantity=2)
+    cart.db.table("product_collections").rows.append({
+        "id": "deal", "kind": "flash_deal", "is_active": True, "audience": "all", "discount_percent": 25,
+        "starts_at": None, "ends_at": (datetime.utcnow() + timedelta(hours=1)).isoformat(),
+    })
+    cart.db.table("product_collection_items").rows.append({"collection_id": "deal", "product_id": p["id"]})
+
+    body = cart.client.get(CART).json()
+    assert body["items"][0]["price"] == 600.0
+    assert body["items"][0]["mrp"] == 1000.0
+    assert body["total_amount"] == 1200.0
 
 
 def test_get_cart_b2b_price_for_vendor(cart):

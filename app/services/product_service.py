@@ -6,10 +6,14 @@ Follows the same service-layer pattern used by SalonService, CustomerService, et
 """
 import logging
 import re
+from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Dict, Any, Optional, List
 from fastapi import HTTPException, status
 
 from app.core.database import db_exec
+from app.core.money import dec, quantize
+from app.services.banner_service import is_in_window
 from app.services.coupon_service import CouponService
 from app.services.inventory_service import InventoryService
 from app.services.pricing_service import best_product_offer
@@ -71,9 +75,12 @@ def effective_unit_price(product: Dict[str, Any], user_role: Optional[str]) -> f
     The unit price actually charged for a product, given the buyer's role.
 
     Prefers the standard discount_price, then the base price; B2B roles with a
-    b2b_discount_price set get that instead. Shared by the cart and order modules
+    b2b_discount_price set get that instead. A flash price set by
+    apply_flash_deals() beats both. Shared by the cart and order modules
     so the price a buyer sees in the cart matches what they're charged at checkout.
     """
+    if product.get("flash_price") is not None:
+        return product["flash_price"]
     price = product.get("discount_price") or product.get("price") or 0.0
     if is_b2b_role(user_role) and product.get("b2b_discount_price") is not None:
         price = product["b2b_discount_price"]
@@ -96,6 +103,48 @@ def _apply_b2b_pricing(product: Dict[str, Any], user_role: Optional[str]) -> Dic
     else:
         product["is_b2b_price"] = False
     return product
+
+
+async def apply_flash_deals(db, products: List[Dict[str, Any]], user_role: Optional[str]) -> None:
+    """
+    Lower the price of products in a flash deal that is live for this caller,
+    in place. The deal's percentage comes off the price the caller already pays;
+    with several deals the biggest wins. Everything that shows or charges a
+    product price must call this first. Sets `flash_price`, `flash_ends_at` and
+    the discount fields clients display.
+    """
+    if not products:
+        return
+    rows = await db_exec(
+        db.table("product_collections").select("*")
+        .eq("kind", "flash_deal")
+        .eq("is_active", True)
+        .in_("audience", ["all", audience_for(user_role)])
+    )
+    now = datetime.now(timezone.utc)
+    deals = {d["id"]: d for d in rows.data or [] if is_in_window(d, now)}
+    if not deals:
+        return
+    items = await db_exec(
+        db.table("product_collection_items").select("collection_id, product_id")
+        .in_("collection_id", list(deals))
+    )
+    best: Dict[str, Dict[str, Any]] = {}
+    for item in items.data or []:
+        deal = deals[item["collection_id"]]
+        current = best.get(item["product_id"])
+        if current is None or deal["discount_percent"] > current["discount_percent"]:
+            best[item["product_id"]] = deal
+
+    for p in products:
+        deal = best.get(p.get("id"))
+        if not deal:
+            continue
+        base = effective_unit_price(p, user_role)
+        p["flash_price"] = float(quantize(dec(base) * (Decimal(100) - dec(deal["discount_percent"])) / 100))
+        p["flash_ends_at"] = deal["ends_at"]
+        p["discount_price"] = p["flash_price"]
+        p["discount_percentage"] = _compute_discount_pct(p.get("price"), p["flash_price"])
 
 
 class ProductService:
@@ -238,12 +287,14 @@ class ProductService:
         self, products: List[Dict[str, Any]], user_role: Optional[str], user_id: Optional[str]
     ) -> List[Dict[str, Any]]:
         """
-        Set `best_offer` on each product: the advertised coupon that takes the
-        most off one unit at the caller's price. Call after B2B pricing is
-        applied and before wholesale fields are hidden from visitors.
+        Apply live flash deals, then set `best_offer` on each product: the
+        advertised coupon that takes the most off one unit at the caller's
+        price. Call after B2B pricing is applied and before wholesale fields
+        are hidden from visitors.
         """
         if not products:
             return products
+        await apply_flash_deals(self.db, products, user_role)
         coupons = await CouponService(self.db).list_available_product_coupons(user_id)
         for p in products:
             p["best_offer"] = best_product_offer(effective_unit_price(p, user_role), coupons) if coupons else None

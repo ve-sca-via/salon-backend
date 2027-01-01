@@ -101,6 +101,7 @@ def main() -> None:
             "audience": c["audience"], "sort_order": i, "is_active": True,
             "starts_at": now.isoformat() if ends else None,
             "ends_at": (now + timedelta(hours=ends)).isoformat() if ends else None,
+            "discount_percent": c.get("discount_percent"),
         }
         saved = db.table("product_collections").upsert(row, on_conflict="slug").execute().data[0]
         db.table("product_collection_items").delete().eq("collection_id", saved["id"]).execute()

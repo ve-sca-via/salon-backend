@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 # Optional columns an edit may clear by sending null.
 CATEGORY_CLEARABLE = frozenset({"image_url"})
-COLLECTION_CLEARABLE = frozenset({"subtitle", "image_url", "starts_at", "ends_at"})
+COLLECTION_CLEARABLE = frozenset({"subtitle", "image_url", "starts_at", "ends_at", "discount_percent"})
 
 
 def _slugify(text: str) -> str:
@@ -239,6 +239,7 @@ class ShopService:
                 merged.get("kind"),
                 _as_datetime(merged.get("starts_at")),
                 _as_datetime(merged.get("ends_at")),
+                merged.get("discount_percent"),
             )
         except ValueError as e:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))

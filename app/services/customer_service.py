@@ -14,6 +14,7 @@ from app.core.auth import verify_review_feedback_token
 from app.core.database import db_exec
 from app.schemas.response.vendor import SalonListResponse
 from app.services.payment_intent_service import PaymentIntentService
+from app.services.product_service import apply_flash_deals
 from app.services.salon_service import SalonService
 from app.services.pricing_service import effective_service_price
 from app.utils.scheduling import ist_from_timestamp
@@ -1359,6 +1360,7 @@ class CustomerService:
                 .eq("is_active", True))
 
             favorites = products_response.data or []
+            await apply_flash_deals(self.db, favorites, None)
 
             logger.info(f"Retrieved {len(favorites)} favorite products for customer {customer_id}")
 
