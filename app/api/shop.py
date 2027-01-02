@@ -22,10 +22,11 @@ Static segments (/reorder) are declared before /{id}.
 """
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from supabase import Client
 
 from app.core.auth import TokenData, get_optional_user, require_admin
+from app.core.client_app import client_app_from_request
 from app.core.database import get_db_client
 from app.core.validators import UUIDPath
 from app.schemas.request.shop import (
@@ -56,6 +57,7 @@ def get_shop_service(db: Client = Depends(get_db_client)) -> ShopService:
 
 @router.get("/home", response_model=ShopHomeResponse, response_model_exclude_unset=True)
 async def get_shop_home(
+    request: Request,
     current_user: Optional[TokenData] = Depends(get_optional_user),
     shop_service: ShopService = Depends(get_shop_service),
 ):
@@ -71,6 +73,7 @@ async def get_shop_home(
     home = await shop_service.get_home(
         current_user.user_role if current_user else None,
         current_user.user_id if current_user else None,
+        client_app_from_request(request),
     )
     for collection in home["collections"]:
         for product in collection["products"]:

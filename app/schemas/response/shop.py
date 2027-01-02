@@ -12,6 +12,7 @@ class ShopBanner(BaseModel):
     id: str
     title: Optional[str] = None
     image_url: str
+    mobile_image_url: Optional[str] = None
     link_url: Optional[str] = None
     ends_at: Optional[str] = None
 

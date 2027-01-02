@@ -74,7 +74,7 @@ Comments, reactions, newsletter capture, multi-author roles, categories beyond f
 
 ---
 
-**Related:** [Feature flags (entitlements)](FEATURE_FLAGS.md) · [Home banner (carousel) API](BANNER_API.md) · [Lubist Web — architecture & decisions](../../salon_management_next/docs/ARCHITECTURE.md)
+**Related:** [Feature flags (entitlements)](FEATURE_FLAGS.md) · [Banners and service tiles API](BANNER_API.md) · [Lubist Web — architecture & decisions](../../salon_management_next/docs/ARCHITECTURE.md)
 
 [↑ All docs](DOCS_HUB.md)
 

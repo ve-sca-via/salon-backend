@@ -330,7 +330,7 @@ transactional templates, iOS (Apple Developer account + APNs key).
 
 ---
 
-**Related:** [Database migrations — workflow & safety](MIGRATION_SAFETY.md) · [Partial updates (edit forms)](PARTIAL_UPDATES.md) · [Home banner (carousel) API](BANNER_API.md) · [Lubist Partner (vendor app) — README](../../lubist_vendor_application/README.md)
+**Related:** [Database migrations — workflow & safety](MIGRATION_SAFETY.md) · [Partial updates (edit forms)](PARTIAL_UPDATES.md) · [Banners and service tiles API](BANNER_API.md) · [Lubist Partner (vendor app) — README](../../lubist_vendor_application/README.md)
 
 **Referenced by:** [Insylo AI WhatsApp API (vendor reference)](insyloai_api_docs.md)
 

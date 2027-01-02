@@ -44,7 +44,9 @@ class ShopService:
     # SHOP HOME (public)
     # =====================================================
 
-    async def get_home(self, user_role: Optional[str], user_id: Optional[str]) -> Dict[str, Any]:
+    async def get_home(
+        self, user_role: Optional[str], user_id: Optional[str], client_app: Optional[str] = None
+    ) -> Dict[str, Any]:
         """
         Banners, advertised offers, categories and live collections for the
         caller's audience. Every block is already filtered (schedule window,
@@ -53,7 +55,9 @@ class ShopService:
         audience = audience_for(user_role)
         product_service = ProductService(self.db)
 
-        banners = await BannerService(self.db).list_banners(placement="shop", audience=audience)
+        banners = await BannerService(self.db).list_banners(
+            placement="shop", audience=audience, client_app=client_app
+        )
         offers = await CouponService(self.db).list_available_product_coupons(user_id)
         categories = await product_service.get_categories()
         collections = await self._live_collections(audience)
