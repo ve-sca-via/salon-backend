@@ -1,16 +1,16 @@
 ---
-title: Home banner (carousel) API
+title: Banners and service tiles API
 area: backend
 type: reference
 status: current
-updated: 2026-12-25
-read_when: Changing the home-screen hero carousel — admin banner management, the public banner feed, or how web/mobile render it.
+updated: 2027-01-03
+read_when: Changing banners (any screen, website or apps) or the home page service tiles — admin management, the public feeds, or how web/mobile render them.
 related:
   - backend/docs/BLOG.md
 tags: [backend, web, mobile, admin, reference, current, banners]
 ---
 
-# Home Banner (Carousel) API
+# Banners and Service Tiles API
 
 Admin-managed hero banners for the home screen of the **website** and the **customer
 app** — upload an image, order, enable/disable, optional tap link — with no release.
@@ -29,6 +29,10 @@ Wired in all three clients: admin panel (management), Next web app and mobile (d
 | `PUT`    | `/api/v1/banners/{banner_id}`           | Bearer (admin) | Update a banner |
 | `DELETE` | `/api/v1/banners/{banner_id}`           | Bearer (admin) | Soft-delete (`?hard=true` to purge) |
 | `POST`   | `/api/v1/upload/cloudinary-banner-image`| Bearer | Upload a banner image → Cloudinary URL |
+| `GET`    | `/api/v1/service-tiles`                 | **Public** | Home page service tiles to show, in order |
+| `GET` `POST` | `/api/v1/service-tiles/admin`       | Bearer (admin) | List every tile / create one |
+| `PUT`    | `/api/v1/service-tiles/admin/reorder`   | Bearer (admin) | Bulk-update tile order |
+| `PUT` `DELETE` | `/api/v1/service-tiles/admin/{id}` | Bearer (admin) | Update / delete a tile |
 
 - **Base URL:** `http://localhost:8000` (dev) · **Global prefix:** `/api/v1`
 - **Auth:** standard JWT bearer token (`Authorization: Bearer <access_token>`).
@@ -49,18 +53,26 @@ New table `banners` (migration `supabase/migrations/20260614000000_create_banner
 | `id` | `uuid` PK | `gen_random_uuid()` |
 | `title` | `text` | Optional caption / alt text / admin label |
 | `image_url` | `text` **NOT NULL** | Cloudinary URL (from the upload endpoint) |
+| `mobile_image_url` | `text` | Optional image for phones (see Channels) |
 | `link_url` | `text` | Optional tap target (deep link or external URL) |
 | `sort_order` | `integer` NOT NULL default `0` | Ascending display order in the carousel |
 | `is_active` | `boolean` NOT NULL default `true` | Soft on/off without deleting |
 | `starts_at` | `timestamptz` | Optional schedule-window start (NULL = always) |
 | `ends_at` | `timestamptz` | Optional schedule-window end (NULL = never expires) |
-| `placement` | `text` NOT NULL default `'home'` | `home` (home carousel) or `shop` (shop page, served by `GET /shop/home` too) |
+| `placement` | `text` NOT NULL default `'home'` | The screen: `home`, `shop` (served by `GET /shop/home` too), `vendor_home` (salon owner's home) or `buyer_home` (business buyer's home) |
+| `channels` | `text[]` NOT NULL | Which clients show it: `web`, `customer-app`, `partner-app` |
 | `audience` | `text` NOT NULL default `'all'` | `all`, `retail` (customers and visitors) or `b2b` (vendors and regular buyers) |
 | `created_at` | `timestamptz` | default `now()` |
 | `updated_at` | `timestamptz` | auto-updated by trigger |
 
 - **Ordering:** the public feed returns `sort_order ASC`, then `created_at DESC` as a tiebreak.
 - **Schedule window:** the public feed hides banners where `now < starts_at` or `now > ends_at`. The admin feed ignores the window so you can manage scheduled/expired banners.
+- **Channels:** the feed is filtered by the caller's `X-Client-App` header; a caller without one (apps built
+  before the header) gets every channel. Each placement only allows the clients that have that screen
+  (`PLACEMENT_CHANNELS` in `app/schemas/request/banner.py`, mirrored in the admin panel's `src/utils/appearance.js`).
+  A new banner that names no channels gets all of them, except that shop banners leave out the Partner app.
+- **Phone image:** the native apps get `mobile_image_url` *as* `image_url`, so installed versions use it without an
+  update. The website gets both fields.
 - RLS is **enabled** with a service-role full-access policy (backend uses the service-role key), consistent with `products`, `activity_logs`, etc.
 
 ---
@@ -177,7 +189,7 @@ Content-Type: application/json
 { "title": "Updated caption", "is_active": false }
 ```
 
-Only provided fields are changed.
+Only provided fields are changed. `null` clears `title`, `link_url`, `mobile_image_url`, `starts_at` and `ends_at`; `""` leaves a field alone. The result must still fit the placement/channel and schedule rules (`422`).
 
 **200 OK** → `{ "success": true, "message": "Banner updated successfully", "banner": { "...": "..." } }`
 
@@ -216,6 +228,24 @@ Uploads to Cloudinary (folder `banners`) and returns the URL to store in `image_
 
 ---
 
+## Service tiles
+
+The home page's "Our services" tiles: one list for the website and the customer app (table `service_tiles`,
+migration `20270103000000_banner_channels_and_service_tiles.sql`).
+
+```json
+{ "success": true, "tiles": [
+  { "id": "...", "name": "Spa & Wellness", "image_url": null, "business_types": ["spa"], "salon_count": 7 }
+] }
+```
+
+- A tile opens `GET /salons/public?business_type=spa` (comma separated for several types).
+- The public list leaves out hidden tiles **and tiles with no public salon**, so a tile never opens an empty list
+  and appears by itself when the first matching salon goes live. The admin list has everything.
+- `image_url` can be null: the client shows a built-in photo.
+
+---
+
 ## Error / status reference
 
 | Status | When |
@@ -238,13 +268,15 @@ Uploads to Cloudinary (folder `banners`) and returns the URL to store in `image_
 | Request schemas | `app/schemas/request/banner.py` → `BannerCreate`, `BannerUpdate`, `BannerReorder`, `BannerOrderItem` |
 | Response schemas | `app/schemas/response/banner.py` → `BannerResponse`, `BannerListResponse`, `BannerOperationResponse`, `BannerDeleteResponse` |
 | Migration | `supabase/migrations/20260614000000_create_banners_table.sql` |
-| Tests | `tests/test_banner_mocked.py` (15 tests) |
+| Service tiles | `app/api/service_tiles.py`, `app/services/service_tile_service.py`, `app/schemas/*/service_tile.py` |
+| Tests | `tests/test_banner_mocked.py`, `tests/test_service_tiles_mocked.py`, `tests/test_integration_appearance.py` |
 
 ---
 
 ## Admin panel reference (already wired)
 
-`salon-admin-panel` (`src/services/api/bannerApi.js`, RTK Query) + page `src/pages/Banners.jsx`:
+`salon-admin-panel`, page **Appearance** (`/appearance`, `src/pages/Appearance.jsx`) with two tabs:
+`src/components/appearance/Banners.jsx` (`bannerApi.js`) and `ServiceTiles.jsx` (`serviceTileApi.js`):
 
 - `useGetAllBannersQuery()` → `GET /banners/admin/all`
 - `useCreateBannerMutation()` → `POST /banners`
@@ -253,9 +285,8 @@ Uploads to Cloudinary (folder `banners`) and returns the URL to store in `image_
 - `useDeleteBannerMutation({ bannerId, hard })` → `DELETE /banners/{id}`
 - `useUploadBannerImageMutation(file)` → `POST /upload/cloudinary-banner-image`
 
-UI: an ordered list with thumbnails, **move up / down** to reorder, toggle active,
-and a create/edit modal with single-image upload + optional tap link. Nav item:
-**Home Banners** (`/banners`). Tests: `src/services/api/bannerApi.test.jsx` (7 tests).
+The banner form picks the screen, clients, audience, both images, schedule and what a tap opens
+(`LinkPicker.jsx` writes `link_url`, so admins don't type links). Delete removes the row for good; Hide is the soft off.
 
 ---
 

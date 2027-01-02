@@ -193,7 +193,7 @@ def test_shop_home_filters_by_audience(pr, role, expected):
         _seed_collection(pr, [p["id"]], id=audience, audience=audience, sort_order=i)
         pr.db.table("banners").rows.append({
             "id": f"b-{audience}", "title": audience, "image_url": "https://x/b.jpg", "link_url": None,
-            "placement": "shop", "audience": audience, "is_active": True, "sort_order": i,
+            "placement": "shop", "audience": audience, "channels": ["web"], "is_active": True, "sort_order": i,
             "starts_at": None, "ends_at": None, "created_at": _iso(NOW),
         })
     if role:

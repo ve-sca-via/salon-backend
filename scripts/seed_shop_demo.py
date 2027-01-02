@@ -66,6 +66,7 @@ def main() -> None:
             {
                 "title": b["title"], "image_url": b["image"], "link_url": b["link_url"],
                 "placement": "shop", "audience": b["audience"], "sort_order": i, "is_active": True,
+                "channels": ["web", "customer-app", "partner-app"],
             }
             for i, b in enumerate(data["banners"])
         ]

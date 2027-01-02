@@ -11,9 +11,14 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException, status
 
+from app.core.client_app import CUSTOMER_APP, PARTNER_APP, WEB
 from app.core.database import db_exec
+from app.schemas.request.banner import check_banner_rules
 
 logger = logging.getLogger(__name__)
+
+# Optional columns an edit may clear by sending null.
+CLEARABLE = frozenset({"title", "mobile_image_url", "link_url", "starts_at", "ends_at"})
 
 
 def is_in_window(banner: Dict[str, Any], now: datetime) -> bool:
@@ -42,6 +47,10 @@ def is_in_window(banner: Dict[str, Any], now: datetime) -> bool:
     return True
 
 
+def _as_datetime(value: Optional[str]) -> Optional[datetime]:
+    return datetime.fromisoformat(value.replace("Z", "+00:00")) if value else None
+
+
 class BannerService:
     """Service class for carousel banner operations."""
 
@@ -57,6 +66,7 @@ class BannerService:
         include_inactive: bool = False,
         placement: Optional[str] = None,
         audience: Optional[str] = None,
+        client_app: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         """
         List banners ordered by sort_order (then newest first as a tiebreak).
@@ -65,6 +75,11 @@ class BannerService:
         schedule window. Admin callers (include_inactive=True) get everything,
         unfiltered by window, for management. `audience` is the caller's own
         ("retail" or "b2b"): banners for everyone are always included.
+
+        `client_app` is the X-Client-App value. Callers that don't send one
+        (apps built before the header existed) get every channel's banners. The
+        native apps get the phone image as `image_url`, so installed versions
+        show it without an update.
         """
         try:
             query = self.db.table("banners").select("*")
@@ -83,6 +98,11 @@ class BannerService:
             if not include_inactive:
                 now = datetime.now(timezone.utc)
                 banners = [b for b in banners if is_in_window(b, now)]
+
+            if client_app in (WEB, CUSTOMER_APP, PARTNER_APP):
+                banners = [b for b in banners if client_app in b["channels"]]
+            if client_app in (CUSTOMER_APP, PARTNER_APP):
+                banners = [{**b, "image_url": b.get("mobile_image_url") or b["image_url"]} for b in banners]
 
             logger.info(f"Listed {len(banners)} banners (include_inactive={include_inactive})")
             return banners
@@ -147,9 +167,12 @@ class BannerService:
             )
 
     async def update_banner(self, banner_id: str, updates: Dict[str, Any]) -> Dict[str, Any]:
-        """Update a banner. Only provided fields are changed. Raises 404 if not found."""
+        """
+        Update a banner. Only provided fields are changed; the CLEARABLE ones can
+        be emptied with None. Raises 404 if not found, 422 if the result breaks a rule.
+        """
         try:
-            safe_updates = {k: v for k, v in updates.items() if v is not None}
+            safe_updates = {k: v for k, v in updates.items() if v is not None or k in CLEARABLE}
             if not safe_updates:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -158,6 +181,17 @@ class BannerService:
             safe_updates.pop("id", None)
             safe_updates.pop("created_at", None)
             payload = self._serialize(safe_updates)
+
+            merged = {**await self.get_banner_by_id(banner_id), **payload}
+            try:
+                check_banner_rules(
+                    merged["placement"],
+                    merged["channels"],
+                    _as_datetime(merged.get("starts_at")),
+                    _as_datetime(merged.get("ends_at")),
+                )
+            except ValueError as e:
+                raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
 
             response = await db_exec(
                 self.db.table("banners")

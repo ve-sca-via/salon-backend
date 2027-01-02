@@ -567,6 +567,96 @@
         "title": "AdminProductCollectionResponse",
         "type": "object"
       },
+      "AdminServiceTile": {
+        "properties": {
+          "business_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Business Types",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "salon_count": {
+            "title": "Salon Count",
+            "type": "integer"
+          },
+          "sort_order": {
+            "title": "Sort Order",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "business_types",
+          "salon_count",
+          "sort_order",
+          "is_active"
+        ],
+        "title": "AdminServiceTile",
+        "type": "object"
+      },
+      "AdminServiceTileListResponse": {
+        "properties": {
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "tiles": {
+            "items": {
+              "$ref": "#/components/schemas/AdminServiceTile"
+            },
+            "title": "Tiles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tiles"
+        ],
+        "title": "AdminServiceTileListResponse",
+        "type": "object"
+      },
+      "AdminServiceTileResponse": {
+        "properties": {
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "tile": {
+            "$ref": "#/components/schemas/AdminServiceTile"
+          }
+        },
+        "required": [
+          "tile"
+        ],
+        "title": "AdminServiceTileResponse",
+        "type": "object"
+      },
       "AppConfigResponse": {
         "properties": {
           "client_app": {
@@ -1163,6 +1253,28 @@
             "title": "Audience",
             "type": "string"
           },
+          "channels": {
+            "anyOf": [
+              {
+                "description": "Which clients show it",
+                "items": {
+                  "enum": [
+                    "web",
+                    "customer-app",
+                    "partner-app"
+                  ],
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults by placement, without the Partner app for shop banners",
+            "title": "Channels"
+          },
           "ends_at": {
             "anyOf": [
               {
@@ -1202,12 +1314,27 @@
             "description": "Optional tap target (deep link or external URL)",
             "title": "Link Url"
           },
+          "mobile_image_url": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional image for phones; image_url is used when missing",
+            "title": "Mobile Image Url"
+          },
           "placement": {
             "default": "home",
-            "description": "Home-screen carousel or the shop page",
+            "description": "The screen it shows on",
             "enum": [
               "home",
-              "shop"
+              "shop",
+              "vendor_home",
+              "buyer_home"
             ],
             "title": "Placement",
             "type": "string"
@@ -1376,7 +1503,7 @@
         "type": "object"
       },
       "BannerUpdate": {
-        "description": "Schema for updating a banner (all fields optional).",
+        "description": "All fields optional. The rules are checked by BannerService against the stored row.",
         "properties": {
           "audience": {
             "anyOf": [
@@ -1393,6 +1520,27 @@
               }
             ],
             "title": "Audience"
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "description": "Which clients show it",
+                "items": {
+                  "enum": [
+                    "web",
+                    "customer-app",
+                    "partner-app"
+                  ],
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels"
           },
           "ends_at": {
             "anyOf": [
@@ -1442,12 +1590,26 @@
             ],
             "title": "Link Url"
           },
+          "mobile_image_url": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mobile Image Url"
+          },
           "placement": {
             "anyOf": [
               {
                 "enum": [
                   "home",
-                  "shop"
+                  "shop",
+                  "vendor_home",
+                  "buyer_home"
                 ],
                 "type": "string"
               },
@@ -10152,6 +10314,188 @@
         "title": "ServiceSubcategoryUpdate",
         "type": "object"
       },
+      "ServiceTile": {
+        "properties": {
+          "business_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Business Types",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "salon_count": {
+            "title": "Salon Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "business_types",
+          "salon_count"
+        ],
+        "title": "ServiceTile",
+        "type": "object"
+      },
+      "ServiceTileCreate": {
+        "properties": {
+          "business_types": {
+            "description": "The tile opens salons of these types",
+            "items": {
+              "$ref": "#/components/schemas/BusinessType"
+            },
+            "minItems": 1,
+            "title": "Business Types",
+            "type": "array"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From an /upload endpoint",
+            "title": "Image Url"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "business_types"
+        ],
+        "title": "ServiceTileCreate",
+        "type": "object"
+      },
+      "ServiceTileDeleteResponse": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "ServiceTileDeleteResponse",
+        "type": "object"
+      },
+      "ServiceTileListResponse": {
+        "properties": {
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "tiles": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceTile"
+            },
+            "title": "Tiles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tiles"
+        ],
+        "title": "ServiceTileListResponse",
+        "type": "object"
+      },
+      "ServiceTileUpdate": {
+        "properties": {
+          "business_types": {
+            "anyOf": [
+              {
+                "description": "The tile opens salons of these types",
+                "items": {
+                  "$ref": "#/components/schemas/BusinessType"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Types"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "ServiceTileUpdate",
+        "type": "object"
+      },
       "ServiceUpdate": {
         "properties": {
           "category_id": {
@@ -10359,6 +10703,17 @@
               }
             ],
             "title": "Link Url"
+          },
+          "mobile_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mobile Image Url"
           },
           "title": {
             "anyOf": [
@@ -16486,20 +16841,22 @@
     },
     "/api/v1/banners": {
       "get": {
-        "description": "List active carousel banners for one placement.\n\n**Public endpoint** — no auth required (the home screen loads this for\nanonymous users). Returns only active banners currently within their\nschedule window and meant for the caller (everyone, retail or B2B),\nordered by `sort_order` ascending.",
+        "description": "List active carousel banners for one placement.\n\n**Public endpoint** — no auth required (the home screen loads this for\nanonymous users). Returns only active banners currently within their\nschedule window and meant for the caller: their audience (everyone, retail\nor B2B) and their client (the `X-Client-App` header). Ordered by\n`sort_order` ascending. The native apps get a banner's phone image as its\n`image_url`; the website gets both.",
         "operationId": "list_banners_api_v1_banners_get",
         "parameters": [
           {
-            "description": "home (app/web home carousel) or shop",
+            "description": "The screen: home, shop, vendor_home or buyer_home",
             "in": "query",
             "name": "placement",
             "required": false,
             "schema": {
               "default": "home",
-              "description": "home (app/web home carousel) or shop",
+              "description": "The screen: home, shop, vendor_home or buyer_home",
               "enum": [
                 "home",
-                "shop"
+                "shop",
+                "vendor_home",
+                "buyer_home"
               ],
               "title": "Placement",
               "type": "string"
@@ -16599,7 +16956,9 @@
                 {
                   "enum": [
                     "home",
-                    "shop"
+                    "shop",
+                    "vendor_home",
+                    "buyer_home"
                   ],
                   "type": "string"
                 },
@@ -22128,7 +22487,7 @@
     },
     "/api/v1/salons/public": {
       "get": {
-        "description": "Get all public salons (active, verified, and registration fee paid).\n\nThis endpoint returns only salons that are:\n- is_active = true (salon is operational)\n- is_verified = true (admin approved)\n- registration_fee_paid = true (payment completed)\n\n**Use Cases:**\n- Public salon listing page\n- Customer browsing salons\n- Marketplace display\n\n**Filters:**\n- city: Optional city filter\n- limit: Results per page (1-100)\n- offset: Pagination offset\n\n**Returns:**\n- salons: Array of salon objects\n- count: Number of results returned\n- offset: Current offset\n- limit: Current limit",
+        "description": "Get all public salons (active, verified, and registration fee paid).\n\nThis endpoint returns only salons that are:\n- is_active = true (salon is operational)\n- is_verified = true (admin approved)\n- registration_fee_paid = true (payment completed)\n\n**Use Cases:**\n- Public salon listing page\n- Customer browsing salons\n- Marketplace display\n\n**Filters:**\n- city: Optional city filter\n- business_type: Optional kinds of establishment, comma separated\n- limit: Results per page (1-100)\n- offset: Pagination offset\n\n**Returns:**\n- salons: Array of salon objects\n- count: Number of results returned\n- offset: Current offset\n- limit: Current limit",
         "operationId": "get_public_salons_api_v1_salons_public_get",
         "parameters": [
           {
@@ -22147,6 +22506,25 @@
               ],
               "description": "Filter by city name",
               "title": "City"
+            }
+          },
+          {
+            "description": "One or more kinds of establishment, comma separated, e.g. salon,unisex_salon",
+            "in": "query",
+            "name": "business_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(salon|spa|clinic|unisex_salon|barber_shop|beauty_parlor|retail_shop|wholesale_buyer)(,(salon|spa|clinic|unisex_salon|barber_shop|beauty_parlor|retail_shop|wholesale_buyer))*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One or more kinds of establishment, comma separated, e.g. salon,unisex_salon",
+              "title": "Business Type"
             }
           },
           {
@@ -22719,6 +23097,255 @@
         "summary": "Get Salon Services",
         "tags": [
           "salons"
+        ]
+      }
+    },
+    "/api/v1/service-tiles": {
+      "get": {
+        "description": "The tiles to show, in order. **Public endpoint.**\n\nA tile opens `GET /salons/public?business_type=<its business_types, comma separated>`.\nTiles without a public salon are left out. `image_url` can be null: show a\nbuilt-in photo then.",
+        "operationId": "list_service_tiles_api_v1_service_tiles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceTileListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Service Tiles",
+        "tags": [
+          "service-tiles"
+        ]
+      }
+    },
+    "/api/v1/service-tiles/admin": {
+      "get": {
+        "operationId": "admin_list_service_tiles_api_v1_service_tiles_admin_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminServiceTileListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Admin List Service Tiles",
+        "tags": [
+          "service-tiles"
+        ]
+      },
+      "post": {
+        "description": "New tiles are added at the end of the order.",
+        "operationId": "admin_create_service_tile_api_v1_service_tiles_admin_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceTileCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminServiceTileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Admin Create Service Tile",
+        "tags": [
+          "service-tiles"
+        ]
+      }
+    },
+    "/api/v1/service-tiles/admin/reorder": {
+      "put": {
+        "description": "Send the full ordered set as `{orders: [{id, sort_order}]}`.",
+        "operationId": "admin_reorder_service_tiles_api_v1_service_tiles_admin_reorder_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminServiceTileListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Admin Reorder Service Tiles",
+        "tags": [
+          "service-tiles"
+        ]
+      }
+    },
+    "/api/v1/service-tiles/admin/{tile_id}": {
+      "delete": {
+        "operationId": "admin_delete_service_tile_api_v1_service_tiles_admin__tile_id__delete",
+        "parameters": [
+          {
+            "description": "Resource UUID",
+            "in": "path",
+            "name": "tile_id",
+            "required": true,
+            "schema": {
+              "description": "Resource UUID",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Tile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceTileDeleteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Admin Delete Service Tile",
+        "tags": [
+          "service-tiles"
+        ]
+      },
+      "put": {
+        "description": "Partial update. `image_url: null` removes the photo.",
+        "operationId": "admin_update_service_tile_api_v1_service_tiles_admin__tile_id__put",
+        "parameters": [
+          {
+            "description": "Resource UUID",
+            "in": "path",
+            "name": "tile_id",
+            "required": true,
+            "schema": {
+              "description": "Resource UUID",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Tile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceTileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminServiceTileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Admin Update Service Tile",
+        "tags": [
+          "service-tiles"
         ]
       }
     },

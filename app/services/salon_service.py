@@ -545,7 +545,8 @@ class SalonService:
         self,
         limit: int = 50,
         offset: int = 0,
-        city: Optional[str] = None
+        city: Optional[str] = None,
+        business_types: Optional[List[str]] = None,
     ) -> List[Dict[str, Any]]:
         """
         Get all public salons (active, verified, and payment completed).
@@ -559,11 +560,18 @@ class SalonService:
             limit: Maximum number of results (1-100)
             offset: Pagination offset
             city: Optional city filter
+            business_types: Optional kinds of establishment (spa, salon, ...)
             
         Returns:
             List of public salons with basic info
         """
-        query = self._public_salons_query()
+        if business_types:
+            # !inner drops salons whose join request doesn't match, so pages stay full.
+            query = self._public_salons_query("*, vendor_join_requests!inner(business_type)").in_(
+                "vendor_join_requests.business_type", business_types
+            )
+        else:
+            query = self._public_salons_query()
         query = self._apply_city_filter(query, city)
 
         # Pagination and ordering (postgrest's .range(start, end) treats `end` as exclusive)
@@ -582,6 +590,13 @@ class SalonService:
 
         return salons
     
+    async def public_business_types(self) -> List[str]:
+        """The business type of every public salon, one entry per salon."""
+        response = await db_exec(self._public_salons_query("id, vendor_join_requests(business_type)"))
+        salons = response.data or []
+        self.flatten_business_type(salons)
+        return [s["business_type"] for s in salons if s.get("business_type")]
+
     async def search_salons_by_query(
         self,
         query_text: Optional[str] = None,

@@ -16,9 +16,10 @@ catch-all /{banner_id} routes to avoid incorrect route matching.
 """
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from supabase import Client
 
+from app.core.client_app import client_app_from_request
 from app.core.database import get_db_client
 from app.core.validators import UUIDPath, BannerPlacement, BannerPlacementFilter
 from app.core.auth import require_admin, get_optional_user, TokenData
@@ -49,7 +50,8 @@ def get_banner_service(db: Client = Depends(get_db_client)) -> BannerService:
 
 @router.get("", response_model=BannerListResponse)
 async def list_banners(
-    placement: BannerPlacement = Query("home", description="home (app/web home carousel) or shop"),
+    request: Request,
+    placement: BannerPlacement = Query("home", description="The screen: home, shop, vendor_home or buyer_home"),
     current_user: Optional[TokenData] = Depends(get_optional_user),
     banner_service: BannerService = Depends(get_banner_service),
 ):
@@ -58,12 +60,15 @@ async def list_banners(
 
     **Public endpoint** — no auth required (the home screen loads this for
     anonymous users). Returns only active banners currently within their
-    schedule window and meant for the caller (everyone, retail or B2B),
-    ordered by `sort_order` ascending.
+    schedule window and meant for the caller: their audience (everyone, retail
+    or B2B) and their client (the `X-Client-App` header). Ordered by
+    `sort_order` ascending. The native apps get a banner's phone image as its
+    `image_url`; the website gets both.
     """
     banners = await banner_service.list_banners(
         placement=placement,
         audience=audience_for(current_user.user_role if current_user else None),
+        client_app=client_app_from_request(request),
     )
     return {"success": True, "banners": banners, "count": len(banners)}
 

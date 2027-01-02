@@ -30,11 +30,15 @@ from app.schemas import (
     PublicSalonReviewsResponse,
     ReviewOperationResponse
 )
+from app.schemas.domain import BusinessType
 from app.services.customer_service import CustomerService
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/salons", tags=["salons"])
+
+_BUSINESS_TYPE = "|".join(t.value for t in BusinessType)
+BUSINESS_TYPE_CSV_PATTERN = f"^({_BUSINESS_TYPE})(,({_BUSINESS_TYPE}))*$"
 
 
 # ========================================
@@ -62,6 +66,11 @@ def get_customer_service(db: Client = Depends(get_db_client)) -> CustomerService
 @router.get("/public", response_model=PublicSalonsResponse)
 async def get_public_salons(
     city: Optional[str] = Query(None, description="Filter by city name"),
+    business_type: Optional[str] = Query(
+        None,
+        pattern=BUSINESS_TYPE_CSV_PATTERN,
+        description="One or more kinds of establishment, comma separated, e.g. salon,unisex_salon",
+    ),
     limit: int = Query(50, ge=1, le=100, description="Maximum number of results"),
     offset: int = Query(0, ge=0, description="Pagination offset"),
     salon_service: SalonService = Depends(get_salon_service)
@@ -81,6 +90,7 @@ async def get_public_salons(
     
     **Filters:**
     - city: Optional city filter
+    - business_type: Optional kinds of establishment, comma separated
     - limit: Results per page (1-100)
     - offset: Pagination offset
     
@@ -93,7 +103,8 @@ async def get_public_salons(
     salons = await salon_service.get_public_salons(
         limit=limit,
         offset=offset,
-        city=city
+        city=city,
+        business_types=business_type.split(",") if business_type else None,
     )
     
     return {

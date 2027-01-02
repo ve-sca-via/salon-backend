@@ -120,10 +120,11 @@ BookingStatus = Literal["pending", "confirmed", "cancelled", "completed", "no_sh
 RequestStatusFilter = Literal["draft", "pending", "approved", "rejected"]
 UserRoleFilter = Literal["admin", "relationship_manager", "vendor", "customer", "regular_buyer"]
 
-#: These three mirror CHECK constraints from the shop merchandising migration
-#: (20261225000000), not CREATE TYPE enums.
+#: These mirror CHECK constraints from the shop merchandising and banner channel
+#: migrations (20261225000000, 20270103000000), not CREATE TYPE enums.
 ProductSort = Literal["relevance", "newest", "price_asc", "price_desc", "discount"]
-BannerPlacement = Literal["home", "shop"]
+BannerPlacement = Literal["home", "shop", "vendor_home", "buyer_home"]
+BannerChannel = Literal["web", "customer-app", "partner-app"]
 Audience = Literal["all", "retail", "b2b"]
 
 BookingStatusFilter = Annotated[Optional[BookingStatus], BeforeValidator(_blank_to_none)]

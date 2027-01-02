@@ -118,6 +118,7 @@ class _Query:
                 row.setdefault("sort_order", 0)
                 row.setdefault("placement", "home")
                 row.setdefault("audience", "all")
+                row.setdefault("channels", ["web", "customer-app"])
                 rows.append(row)
                 added.append(dict(row))
             return _Resp(added)
@@ -185,6 +186,8 @@ class Handle:
             "ends_at": None,
             "placement": "home",
             "audience": "all",
+            "channels": ["web", "customer-app"],
+            "mobile_image_url": None,
             "created_at": datetime.utcnow().isoformat(),
         }
         row.update(fields)
@@ -323,6 +326,75 @@ def test_create_shop_banner_for_b2b(bn):
     assert bn.client.post(BANNERS, json={
         "image_url": "https://res.cloudinary.com/x/banners/s.jpg", "audience": "vip",
     }).status_code == 422
+
+
+# =====================================================================
+# Channels (X-Client-App) and phone images
+# =====================================================================
+@pytest.mark.parametrize("client_app, expected", [
+    ("web", ["Both", "Web"]),
+    ("customer-app", ["Both", "App"]),
+    ("partner-app", []),
+    (None, ["Both", "Web", "App"]),
+])
+def test_public_list_filters_by_client(bn, client_app, expected):
+    bn.seed_banner(title="Both", sort_order=1)
+    bn.seed_banner(title="Web", channels=["web"], sort_order=2)
+    bn.seed_banner(title="App", channels=["customer-app"], sort_order=3)
+
+    headers = {"X-Client-App": client_app} if client_app else {}
+    r = bn.client.get(BANNERS, headers=headers)
+    assert [b["title"] for b in r.json()["banners"]] == expected
+
+
+def test_apps_get_the_phone_image_and_web_gets_both(bn):
+    bn.seed_banner(image_url="https://x/wide.jpg", mobile_image_url="https://x/phone.jpg")
+
+    app_banner = bn.client.get(BANNERS, headers={"X-Client-App": "customer-app"}).json()["banners"][0]
+    web_banner = bn.client.get(BANNERS, headers={"X-Client-App": "web"}).json()["banners"][0]
+    assert app_banner["image_url"] == "https://x/phone.jpg"
+    assert (web_banner["image_url"], web_banner["mobile_image_url"]) == ("https://x/wide.jpg", "https://x/phone.jpg")
+
+
+@pytest.mark.parametrize("placement, expected", [
+    ("home", ["web", "customer-app"]),
+    ("shop", ["web", "customer-app"]),
+    ("vendor_home", ["web", "partner-app"]),
+    ("buyer_home", ["partner-app"]),
+])
+def test_create_defaults_channels_by_placement(bn, placement, expected):
+    bn.login_admin()
+    r = bn.client.post(BANNERS, json={"image_url": "https://x/a.jpg", "placement": placement})
+    assert r.status_code == 200, r.text
+    assert r.json()["banner"]["channels"] == expected
+
+
+@pytest.mark.parametrize("fields", [
+    {"placement": "home", "channels": ["partner-app"]},
+    {"channels": []},
+    {"channels": ["tv"]},
+])
+def test_create_rejects_bad_channels(bn, fields):
+    bn.login_admin()
+    assert bn.client.post(BANNERS, json={"image_url": "https://x/a.jpg", **fields}).status_code == 422
+
+
+def test_update_checks_the_rules_against_the_stored_banner(bn):
+    bn.login_admin()
+    b = bn.seed_banner(placement="shop", channels=["web", "partner-app"], ends_at="2027-01-10T00:00:00+00:00")
+    url = f"{BANNERS}/{b['id']}"
+    assert bn.client.put(url, json={"placement": "home"}).status_code == 422
+    assert bn.client.put(url, json={"starts_at": "2027-01-11T00:00:00Z"}).status_code == 422
+    assert bn.client.put(url, json={"placement": "home", "channels": ["web"]}).status_code == 200
+
+
+def test_update_null_clears_and_blank_leaves_alone(bn):
+    bn.login_admin()
+    b = bn.seed_banner(title="Promo", link_url="/products", ends_at="2027-01-10T00:00:00+00:00")
+    r = bn.client.put(f"{BANNERS}/{b['id']}", json={"link_url": None, "ends_at": None, "title": ""})
+    assert r.status_code == 200, r.text
+    banner = r.json()["banner"]
+    assert (banner["link_url"], banner["ends_at"], banner["title"]) == (None, None, "Promo")
 
 
 # =====================================================================

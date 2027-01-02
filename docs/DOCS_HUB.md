@@ -81,7 +81,7 @@ flowchart LR
   subgraph backend["Backend (FastAPI)"]
     backend_SETUP_md["Backend local setup"]
     backend_docs_BACKUP_AND_RESTORE_md["Backup and restore (production)"]
-    backend_docs_BANNER_API_md["Home banner (carousel) API"]
+    backend_docs_BANNER_API_md["Banners and service tiles API"]
     backend_docs_BLOG_md["Blog & SEO"]
     backend_docs_COUPONS_md["Coupons & discounts"]
     backend_docs_E2E_TESTING_md["Staging end-to-end flow tests"]
@@ -264,9 +264,9 @@ flowchart LR
 | [Payment flow audit & open payment incident](PAYMENT_FLOW_AUDIT.md) | incident | 🔴 open incident | ANY payment work — service checkout, product orders, vendor registration fee, the Razorpay webhook — and to pick up the open "payment debited, no booking" incident. |
 | [Push notifications — plan](NOTIFICATIONS_FEATURE_PLAN.md) | plan | ✅ current | Working on push notifications, notification campaigns, the in-app inbox, or booking/order notifications in either mobile app. |
 | [Backend environment variables](environment-keys-guide.md) | reference | ✅ current | Setting up a new environment (local, staging, prod), a deploy fails at startup with a missing setting, or you need to know whether a value belongs in env or in system_config. |
+| [Banners and service tiles API](BANNER_API.md) | reference | ✅ current | Changing banners (any screen, website or apps) or the home page service tiles — admin management, the public feeds, or how web/mobile render them. |
 | [Blog & SEO](BLOG.md) | reference | ✅ current | Touching the blog — posts, FAQs, the admin editor, the public /blog pages, the sitemap — or handing the blog over to the client. |
 | [Coupons & discounts](COUPONS.md) | reference | ✅ current | Building or debugging anything coupon-related — admin/vendor coupon CRUD, applying a code at checkout (services or products), the "available offers" lists, or why a discount did/didn't apply. |
-| [Home banner (carousel) API](BANNER_API.md) | reference | ✅ current | Changing the home-screen hero carousel — admin banner management, the public banner feed, or how web/mobile render it. |
 | [Insylo AI WhatsApp API (vendor reference)](insyloai_api_docs.md) | reference | ⛔ blocked | Resuming the WhatsApp booking-notification integration. BLOCKED: messages are accepted (201) but Meta rejects delivery with error 131042 (WABA payment/billing) — the client must fix billing first. Third-party docs, not ours. |
 | [Inventory & delivery — stock ledger, order fulfilment, delivery webhook](INVENTORY_AND_DELIVERY.md) | reference | ✅ current | Changing product stock, the product-order lifecycle, or integrating a delivery partner (Shiprocket, Delhivery, Porter, ...). |
 | [Product favorites API](PRODUCT_FAVORITES_API.md) | reference | ✅ current | Working on saved/wishlist products — the mobile Saved tab, or adding product favorites to the website (not built there yet). |
