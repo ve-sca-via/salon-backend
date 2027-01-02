@@ -215,6 +215,10 @@ class Settings(BaseSettings):
     MSG91_AUTHKEY: str = ""
     MSG91_WIDGET_ID: str = ""
 
+    # Google Places API (New), for the location picker's place search. Empty =
+    # place search answers 503; everything else works.
+    GOOGLE_MAPS_API_KEY: str = ""
+
     # When true (and not in production), OTPs are generated + verified locally
     # and printed to the server log instead of being sent via MessageCentral.
     # Lets you test phone login/signup without spending SMS credits.

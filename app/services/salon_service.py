@@ -39,7 +39,6 @@ class NearbySearchParams:
     longitude: float
     radius_km: float = 10.0
     max_results: int = 50
-    filters: Optional[SalonSearchParams] = None
 
 
 class SalonService:
@@ -424,45 +423,19 @@ class SalonService:
             "max_results": params.max_results
         }))
         
-        salons = response.data or []
-        
-        # The RPC function returns neither salon_type nor the joined business_type,
-        # so one secondary lookup covers both: excluding regular_buyer salons (they
-        # can only buy products, not offer services) and giving the nearby cards the
-        # same business_type badge as every other listing.
-        if salons:
-            salon_ids = [s["id"] for s in salons if s.get("id")]
-            if salon_ids:
-                type_response = await db_exec(
-                    self.db.table("salons")
-                    .select("id, salon_type, vendor_join_requests(business_type)")
-                    .in_("id", salon_ids)
-                )
-                type_rows = type_response.data or []
-                self.flatten_business_type(type_rows)
+        distances = {row["id"]: row["distance_km"] for row in response.data or []}
+        if not distances:
+            return []
 
-                regular_buyer_ids = {
-                    row["id"] for row in type_rows
-                    if row.get("salon_type") == "regular_buyer"
-                }
-                business_types = {row["id"]: row.get("business_type") for row in type_rows}
+        # The RPC returns only some of a salon's columns, and regular_buyer
+        # accounts too. Reading the rows through the public listing query gives
+        # the nearby cards exactly what every other listing shows.
+        rows = (await db_exec(self._public_salons_query().in_("id", list(distances)))).data or []
+        salons = sorted(rows, key=lambda salon: distances[salon["id"]])
+        for salon in salons:
+            salon["distance_km"] = distances[salon["id"]]
 
-                salons = [s for s in salons if s["id"] not in regular_buyer_ids]
-                for salon in salons:
-                    salon["business_type"] = business_types.get(salon["id"])
-
-        # Apply additional filters if provided
-        if params.filters:
-            if params.filters.is_active is not None:
-                salons = [s for s in salons if s["is_active"] == params.filters.is_active]
-            
-            if params.filters.is_verified is not None:
-                salons = [s for s in salons if s["is_verified"] == params.filters.is_verified]
-            
-            # Note: business_type column doesn't exist in salons table
-            # Removed filter for business_type
-        
-        await self._attach_discount_flags(salons)
+        await self._finalize_public_salons(salons)
         return salons
     
     async def update_salon(

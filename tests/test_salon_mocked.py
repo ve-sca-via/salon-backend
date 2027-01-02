@@ -567,7 +567,7 @@ def test_related_hides_private_salon_fields(sa):
 # =====================================================================
 def test_popular_cities(sa):
     sa.db.rpc_results["get_popular_cities"] = [
-        {"city": "Mumbai", "salon_count": 5},
+        {"city": "Mumbai", "salon_count": 5, "latitude": 19.07, "longitude": 72.87},
         {"city": "Delhi", "salon_count": 3},
     ]
     r = sa.client.get(f"{SALONS}/popular-cities")
@@ -575,6 +575,8 @@ def test_popular_cities(sa):
     body = r.json()
     assert body["total"] == 2
     assert body["cities"][0]["city"] == "Mumbai"
+    assert body["cities"][0]["latitude"] == 19.07
+    assert body["cities"][1]["latitude"] is None   # before the migration, or no usable pins
 
 
 # =====================================================================
@@ -858,8 +860,35 @@ def test_nearby_excludes_regular_buyer(sa):
     assert names == ["Near Salon"]
 
 
+def test_nearby_cards_match_the_public_listing(sa):
+    """Nearest first, with the fields the PostGIS function doesn't return."""
+    far = sa.seed_salon(business_name="Far", accepting_bookings=False)
+    near = sa.seed_salon(business_name="Near")
+    sa.seed_coupon(scope="vendor", salon_id=far["id"])
+    sa.db.rpc_results["get_nearby_salons"] = [
+        {"id": near["id"], "distance_km": 0.5},
+        {"id": far["id"], "distance_km": 4.0},
+    ]
+
+    r = sa.client.get(f"{LOCATION}/salons/nearby", params={"lat": 19.0, "lon": 72.8})
+    assert r.status_code == 200, r.text
+    salons = r.json()["salons"]
+    assert [s["business_name"] for s in salons] == ["Near", "Far"]
+
+    listed = {s["id"]: s for s in sa.client.get(f"{SALONS}/public").json()["salons"]}
+    assert listed[far["id"]]["coupons"]
+    for salon in salons:
+        assert {**salon, "distance_km": None} == listed[salon["id"]]
+
+
+def test_nearby_none_found(sa):
+    r = sa.client.get(f"{LOCATION}/salons/nearby", params={"lat": 19.0, "lon": 72.8})
+    assert r.status_code == 200, r.text
+    assert r.json()["salons"] == []
+
+
 def test_nearby_hides_private_salon_fields(sa):
-    s1 = sa.seed_salon(business_name="Near Leaky")
+    s1 = sa.seed_salon(business_name="Near Leaky", **PRIVATE_SALON_ROW)
     sa.db.rpc_results["get_nearby_salons"] = [
         {"id": s1["id"], "business_name": "Near Leaky", "distance_km": 1.0,
          "city": "Testville", "state": "Test State",

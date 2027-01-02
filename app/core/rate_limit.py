@@ -126,6 +126,9 @@ class RateLimits:
     FILE_UPLOAD = "30/minute"         # Per IP, per upload route: room for a gallery batch, stops floods
     COUPON_VALIDATE = "15/minute"     # Prevent coupon-code enumeration / brute force
     
+    PLACE_SEARCH = "60/minute"        # One call per typing pause; each one can cost money
+    PLACE_DETAILS = "20/minute"       # One call per place picked
+
     # Read operations (more lenient)
     READ_HEAVY = "60/minute"          # For list/search endpoints
     READ_LIGHT = "100/minute"         # For single item fetches

@@ -99,7 +99,7 @@ from .response.admin import (
     SystemConfigResponse, SystemConfigListResponse
 )
 from .response.location import (
-    GeocodeResponse, NearbySalonsResponse
+    GeocodeResponse, NearbySalonsResponse, PlaceDetailsResponse, PlaceSearchResponse
 )
 from .response.city import (
     PopularCityResponse, PopularCitiesResponse
@@ -170,7 +170,7 @@ __all__ = [
     "ServiceCategoryResponse", "ServiceResponse", "SalonPromoResponse",
     "CompleteRegistrationResponse", "VendorAnalyticsResponse",
     "PublicSalonsResponse", "SalonDetailResponse", "AvailableSlotsResponse",
-    "NearbySalonsResponse", "SearchSalonsResponse", "SalonServicesResponse",
+    "NearbySalonsResponse", "PlaceDetailsResponse", "PlaceSearchResponse", "SearchSalonsResponse", "SalonServicesResponse",
     "PublicConfigResponse", "ImageUploadResponse",
     "BookingResponse",
     "RazorpayOrderResponse",

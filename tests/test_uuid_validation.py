@@ -25,10 +25,10 @@ MALFORMED = "not-a-uuid"
 
 # Path parameters that are deliberately NOT uuids, verified against
 # db-schema/current_schema.sql: system_config.config_key, feature_flags.key and
-# the blog/product slugs are text columns, and document_type is a label.
+# the blog/product slugs are text columns, document_type is a label, and place_id is Google's.
 # Anything else named like an id must be UUID-validated -- see
 # test_every_id_path_param_is_uuid_validated.
-TEXT_KEY_PARAMS = {"config_key", "slug", "document_type", "key", "pincode"}
+TEXT_KEY_PARAMS = {"config_key", "slug", "document_type", "key", "pincode", "place_id"}
 
 
 def _id_routes(app):
