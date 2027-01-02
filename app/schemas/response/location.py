@@ -3,7 +3,7 @@ Response Pydantic schemas for location endpoints
 All location response models should be defined here for consistency
 """
 from pydantic import BaseModel
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 
 from .vendor import SalonListResponse
 
@@ -17,6 +17,25 @@ class GeocodeResponse(BaseModel):
     latitude: float
     longitude: float
     address: str
+
+
+class PlaceSuggestion(BaseModel):
+    """One place matching a location-picker search"""
+    place_id: str
+    name: str
+    area: Optional[str] = None
+
+
+class PlaceSearchResponse(BaseModel):
+    places: List[PlaceSuggestion]
+
+
+class PlaceDetailsResponse(BaseModel):
+    """Where a chosen place is"""
+    place_id: str
+    address: Optional[str] = None
+    latitude: float
+    longitude: float
 
 
 class NearbySalonsResponse(BaseModel):

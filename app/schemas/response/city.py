@@ -3,13 +3,15 @@ Response schemas for location/city-related endpoints
 """
 
 from pydantic import BaseModel, Field
-from typing import List
+from typing import List, Optional
 
 
 class PopularCityResponse(BaseModel):
     """Single city with salon count"""
     city: str = Field(..., description="City name (normalized to Title Case)")
     salon_count: int = Field(..., description="Number of salons in this city")
+    latitude: Optional[float] = Field(None, description="City centre (median salon position)")
+    longitude: Optional[float] = Field(None, description="City centre (median salon position)")
 
     class Config:
         json_schema_extra = {

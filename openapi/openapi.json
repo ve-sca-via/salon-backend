@@ -5332,6 +5332,87 @@
         "title": "PhoneVerificationSendOTPResponse",
         "type": "object"
       },
+      "PlaceDetailsResponse": {
+        "description": "Where a chosen place is",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "latitude": {
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "title": "Longitude",
+            "type": "number"
+          },
+          "place_id": {
+            "title": "Place Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "place_id",
+          "latitude",
+          "longitude"
+        ],
+        "title": "PlaceDetailsResponse",
+        "type": "object"
+      },
+      "PlaceSearchResponse": {
+        "properties": {
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceSuggestion"
+            },
+            "title": "Places",
+            "type": "array"
+          }
+        },
+        "required": [
+          "places"
+        ],
+        "title": "PlaceSearchResponse",
+        "type": "object"
+      },
+      "PlaceSuggestion": {
+        "description": "One place matching a location-picker search",
+        "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "place_id": {
+            "title": "Place Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "place_id",
+          "name"
+        ],
+        "title": "PlaceSuggestion",
+        "type": "object"
+      },
       "PopularCitiesResponse": {
         "description": "Response for popular cities endpoint",
         "example": {
@@ -5384,6 +5465,30 @@
             "description": "City name (normalized to Title Case)",
             "title": "City",
             "type": "string"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "City centre (median salon position)",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "City centre (median salon position)",
+            "title": "Longitude"
           },
           "salon_count": {
             "description": "Number of salons in this city",
@@ -18697,6 +18802,159 @@
         ]
       }
     },
+    "/api/v1/location/places": {
+      "get": {
+        "description": "Suggest places in India for the location picker.\n\nGoogle requires the text \"Google Maps\" next to the suggestions, and does not\nallow storing the list.",
+        "operationId": "search_places_api_v1_location_places_get",
+        "parameters": [
+          {
+            "description": "What the user has typed",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "What the user has typed",
+              "maxLength": 100,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "UUID made by the client: one per search, from the first letter typed to the place picked",
+            "in": "query",
+            "name": "session",
+            "required": true,
+            "schema": {
+              "description": "UUID made by the client: one per search, from the first letter typed to the place picked",
+              "pattern": "^[A-Za-z0-9_-]{1,36}$",
+              "title": "Session",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rank places near here first",
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90.0,
+                  "minimum": -90.0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Rank places near here first",
+              "title": "Lat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lon",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180.0,
+                  "minimum": -180.0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lon"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceSearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Places",
+        "tags": [
+          "location"
+        ]
+      }
+    },
+    "/api/v1/location/places/{place_id}": {
+      "get": {
+        "description": "Coordinates of the place the user picked. Ends the search session, so the\nclient needs a new session token for its next search.\n\nGoogle allows keeping the coordinates for up to 30 days.",
+        "operationId": "get_place_api_v1_location_places__place_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "place_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,500}$",
+              "title": "Place Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "UUID made by the client: one per search, from the first letter typed to the place picked",
+            "in": "query",
+            "name": "session",
+            "required": true,
+            "schema": {
+              "description": "UUID made by the client: one per search, from the first letter typed to the place picked",
+              "pattern": "^[A-Za-z0-9_-]{1,36}$",
+              "title": "Session",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceDetailsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Place",
+        "tags": [
+          "location"
+        ]
+      }
+    },
     "/api/v1/location/reverse-geocode": {
       "get": {
         "description": "Convert coordinates to address",
@@ -18753,7 +19011,7 @@
     },
     "/api/v1/location/salons/nearby": {
       "get": {
-        "description": "Get salons near the specified location (canonical nearby-salons endpoint).\n\nDelegates to SalonService.get_nearby_salons, which uses the PostGIS\n`get_nearby_salons` function, excludes regular_buyer salons, and attaches\ndiscount flags.",
+        "description": "Get salons near the specified location (canonical nearby-salons endpoint).\n\nDelegates to SalonService.get_nearby_salons, which uses the PostGIS\n`get_nearby_salons` function and returns the same card data as the\npublic listing, nearest first.",
         "operationId": "get_salons_nearby_api_v1_location_salons_nearby_get",
         "parameters": [
           {

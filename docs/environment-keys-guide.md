@@ -3,7 +3,7 @@ title: Backend environment variables
 area: backend
 type: reference
 status: current
-updated: 2026-11-12
+updated: 2027-01-02
 read_when: Setting up a new environment (local, staging, prod), a deploy fails at startup with a missing setting, or you need to know whether a value belongs in env or in system_config.
 related:
   - backend/docs/system_config.md
@@ -83,6 +83,11 @@ configured in the Supabase dashboard — see [RESEND_EMAIL_SETUP.md](RESEND_EMAI
 | `MESSAGECENTRAL_BASE_URL` | `""` | |
 | `MESSAGECENTRAL_DEFAULT_COUNTRY_CODE`, `MESSAGECENTRAL_OTP_LENGTH`, `MESSAGECENTRAL_OTP_EXPIRY_SECONDS` | required | phone auth is India-only by design |
 | `OTP_DEV_MODE` | `false` | outside production: OTPs are printed to the log instead of sent |
+
+## Google Places — optional
+
+`GOOGLE_MAPS_API_KEY` (`""`): place search in the location picker. A server key, restricted in
+Google Cloud to **Places API (New)**. Empty = `/location/places` answers 503; nothing else is affected.
 
 ## Cloudinary — all required
 
